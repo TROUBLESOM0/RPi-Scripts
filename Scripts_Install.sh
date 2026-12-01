@@ -516,6 +516,8 @@ elif [[ $os_version = "bullseye" ]]
 then echo -e "OS Version: Bullseye (compatible)\n"
 elif [[ $os_version = "bookworm" ]]
 then echo -e "OS Version: Bookworm (compatible)\n"
+elif [[ $os_version = "trixie" ]]
+then echo -e "OS Version: Trixie (compatible)\n"
 elif [[ $os_version = "" ]]
 then echo "OS Version (not-found): $os_version (non-compatible)"
 echo -e "Will continue installation, but may be issues\n"
