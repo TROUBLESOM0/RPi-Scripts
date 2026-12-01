@@ -36,7 +36,7 @@ gitDL_ZIP="Scripts.zip"
 DLscript="Scripts_Install.sh"
 motd_file="90-script"
 default_motd_File="/etc/pam.d/sshd"
-# #FOR TESTING ONLY# gitLink=~/Public/Scripts.zip
+# #FOR TESTING ONLY# baseLink=~/Public/Scripts.zip
 #
 #############################################
 ###            repeat characters          ###
@@ -341,8 +341,8 @@ case $dl_input in
 [yY][eE][sS]|[yY])
 echo "Downloading $gitDL_ZIP"
 s1
-wget -qq --timeout=20 --tries=3 -O $gitDL_ZIP $gitLink
-# #FOR TESTING ONLY# cp $gitLink $dir
+wget -qq --timeout=20 --tries=3 -O $gitDL_ZIP $baseLink
+# #FOR TESTING ONLY# cp $baseLink $dir
 s1
 if test -f $gitDL_ZIP
 then char_repeat 25 "-"
@@ -393,7 +393,7 @@ fi
 rm $gitDL_ZIP
 s3
 echo "Downloading Scripts"
-wget -q --timeout=20 --tries=3 $gitLink
+wget -q --timeout=20 --tries=3 $baseLink
 #wget "http://10.10.10.5:8000/Scripts"
 s1
 if test -f $gitDL_ZIP
