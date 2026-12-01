@@ -1,0 +1,568 @@
+#!/bin/bash
+#
+# Creates backup of Debian system
+#  Specifically on Raspberry Pi's running Raspberry Pi OS(Raspbian)
+
+# Fail instantly
+set -euo pipefail
+
+### VARIABLES
+Error='\033[1;31m'   # Bold red
+Off='\033[0m'
+USER=${SUDO_USER:-$USER}
+THIS_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)
+HOSTNAME=$(hostname)
+HOSTIP=$(hostname -I)
+RELEASE=$(uname -r)
+OS_BIT=$(uname -m)
+OS_BIT2=$(getconf LONG_BIT)
+OS_BIT_NUMBER=""
+OS_NAME=$(cat /etc/os-release | grep VERSION_CODENAME | cut -d '=' -f2 | tr '[:lower:]' '[:upper:]')
+os_name=$(cat /etc/os-release | grep VERSION_CODENAME | cut -d '=' -f2)
+RAM_USAGE=$(free -h)
+MANUAL_INSTALL_LIST=$(apt-mark showmanual | pr -t -3)
+MANUAL_INSTALL_LIST_FILE=$(apt-mark showmanual)
+COMPLETE_INSTALL_LIST=$(dpkg-query -W -f='${Status}\t${Package}\t${Version}\t${binary:Summary}\n' | awk -F'\t' '$1 == "install ok installed" { printf "%-35s %-22s %s\n", $2, $3, $4 }')
+
+DATE=$(date +"%m-%d-%Y")
+BKUP_TEMP="/usr/bkup-temp"
+BKUP="$BKUP_TEMP/${HOSTNAME}_${OS_NAME}-Bkup_${DATE}"
+BKUP_FILE="$BKUP/contents.txt"
+ZIP_FILE="$THIS_DIR/${HOSTNAME}_${OS_NAME}-Bkup_${DATE}.zip"
+
+if [[ -f /proc/device-tree/model ]]; then
+MACHINE_BUILD=$(tr -d '\0' < /proc/device-tree/model)
+else MACHINE_BUILD=""
+fi
+
+
+
+##################
+## BEGIN SCRIPT ##
+##################
+# Check script is running as root
+if [[ $( whoami ) != "root" ]]
+then echo -e "${Error}ERROR: Must be run as sudo or root ${Off}"
+exit 1
+fi
+
+echo "User: $USER"
+echo "Current Directory: $THIS_DIR"
+
+# Determine 32 or 64 bit
+
+if [[ $OS_BIT == "armv7l" || $OS_BIT == "armhf" ]]
+then OS_BIT_NUMBER="32bit"
+elif [[ $OS_BIT == "x86_64" || $OS_BIT == "arm64" || $OS_BIT == "aarch64" || $OS_BIT == "amd64" ]]
+then OS_BIT_NUMBER="64bit"
+elif [[ $OS_BIT2 == "32" ]]
+then OS_BIT_NUMBER="32bit"
+elif [[ $OS_BIT2 == "64" ]]
+OS_BIT_NUMBER="64bit"
+else OS_BIT_NUMBER="Architecture Unknown"
+fi
+echo "$OS_BIT_NUMBER"
+
+read -r -p "Do you want to create a backup?" input
+if [[ "${input,,}" == "y" || "${input,,}" == "yes" ]]
+then :
+else exit 1
+fi
+
+##########################
+##  CREATE BACKUP FILE ###
+##########################
+if [[ -d $BKUP_TEMP ]]
+then rm -r $BKUP_TEMP
+fi
+mkdir -p $BKUP_TEMP
+mkdir -p $BKUP
+touch $BKUP_FILE
+if [[ -f $BKUP_FILE ]]
+then :
+else echo -e "${Error}ERROR: Unable to create backup file: $BKUP_FILE ${Off}"
+exit 1
+fi
+
+echo "Backup file created: $BKUP_FILE"
+echo -e "\nCreating backup for:"
+echo "- $HOSTNAME  $HOSTIP - $MACHINE_BUILD , $OS_BIT_NUMBER , $RELEASE"
+
+
+# Check for rsync, will install if missing, and delete once complete.
+if ! command -v rsync >/dev/null 2>&1
+then echo "Installing rsync...will remove once complete" | tee -a $BKUP_FILE
+apt install rsync -y
+REMOVE_RSYNC=1
+fi
+sleep 1
+
+
+{
+echo "Hostname: $HOSTNAME"
+echo "Ip Address: $HOSTIP"
+echo "$OS_BIT" + "$RELEASE"
+echo "$MACHINE_BUILD"
+echo "$os_name"
+echo "$OS_BIT_NUMBER"
+echo -e "\n\n--- RAM USAGE ---"
+echo "$RAM_USAGE"
+echo ""
+echo -e "--- STORAGE ---"
+df -h -x tmpfs -x devtmpfs -x squashfs
+echo -e "\n\n"
+} >> $BKUP_FILE
+
+
+###################
+##  BOOT OPTIONS ##
+###################
+cp -rp "/boot/cmdline.txt" "$BKUP/" 2>/dev/null || true
+cp -rp "/boot/config.txt" "$BKUP/" 2>/dev/null || true
+
+
+######################
+##  BACKUP PACKAGES ##
+######################
+echo -e "\nListing installed packages"
+{
+echo -e "\n\n--- LIST OF MANUALLY INSTALLED PACKAGES ---"
+echo        "-------------------------------------------"
+echo "$MANUAL_INSTALL_LIST"
+} >> $BKUP_FILE
+
+echo "$MANUAL_INSTALL_LIST_FILE" > "$BKUP/MANUAL-APT-LIST.txt"
+echo "$COMPLETE_INSTALL_LIST" > "$BKUP/FULL-APT-LIST.txt"
+echo -e "Packages listed in contents.txt\n"
+
+
+######################
+##  BACKUP CRONJOBS ##
+######################
+mkdir -p "$BKUP/CRONJOBS"
+echo -e "\n\n---    CRON JOBS    ---" >> $BKUP_FILE
+echo -e "-----------------------" >> $BKUP_FILE
+echo -e "$USER - Cron List:" >> $BKUP_FILE
+if
+crontab -u $USER -l 2>/dev/null >> $BKUP_FILE
+then echo "Copied crontab for $USER"
+else echo "No crontab for $USER" | tee -a $BKUP_FILE
+fi
+echo -e "\nroot - Cron List:" >> $BKUP_FILE
+if
+crontab -u root -l 2>/dev/null >> $BKUP_FILE
+then echo "Copied crontab for root"
+else echo "No crontab for root" | tee -a $BKUP_FILE
+fi
+cp -rp "/etc/cron.d" "$BKUP/CRONJOBS" 2>/dev/null || true
+cp -rp "/etc/cron.hourly" "$BKUP/CRONJOBS" 2>/dev/null || true
+cp -rp "/etc/cron.daily" "$BKUP/CRONJOBS" 2>/dev/null || true
+cp -rp "/etc/cron.weekly" "$BKUP/CRONJOBS" 2>/dev/null || true
+cp -rp "/etc/cron.monthly" "$BKUP/CRONJOBS" 2>/dev/null || true
+cp -rp "/etc/cron.yearly" "$BKUP/CRONJOBS" 2>/dev/null || true
+echo "Copied cronjobs"
+echo -e "\nCopied cronjobs" >> $BKUP_FILE
+
+echo -e "\n\n---    FILES    ---" >> $BKUP_FILE
+echo -e "-------------------" >> $BKUP_FILE
+
+
+##################
+##  BACKUP APT  ##
+##################
+if [[ -f /etc/apt/sources.list ]]
+then
+cp -rp /etc/apt/sources.list /etc/apt/sources.list.d "$BKUP/apt/" 2>/dev/null || true
+echo "Copied apt sources" | tee -a $BKUP_FILE
+else echo -e "${Error}ERROR: APT Sources Doesn't exist ${Off}"
+fi
+
+if [[ -d /etc/apt/trusted.gpg.d ]]
+then
+mkdir -p "$BKUP/apt-keyrings"
+cp -rp /etc/apt/trusted.gpg.d/* "$BKUP/apt-keyrings/" 2>/dev/null || true
+echo "Copied apt-keyrings" | tee -a $BKUP_FILE
+else echo -e "${Error}ERROR: APT trusted.gpg.d Doesn't exist ${Off}"
+fi
+
+if [[ -d /usr/share/keyrings ]]
+then
+mkdir -p "$BKUP/user-keyrings"
+cp -rp /usr/share/keyrings/* "$BKUP/user-keyrings/" 2>/dev/null || true
+echo "Copied user-keyrings" | tee -a $BKUP_FILE
+else echo -e "${Error}ERROR: APT usr/share/keyrings Doesn't exist ${Off}"
+fi
+
+
+###################
+##  BACKUP MOTD  ##
+###################
+mkdir "$BKUP/MOTD"
+if [[ -f /etc/motd ]]
+then cp /etc/motd "$BKUP/MOTD/"
+echo "Copied MOTD" | tee -a $BKUP_FILE
+fi
+if [[ -d /etc/update-motd.d ]] && [[ -n "$(ls -A /etc/update-motd.d)" ]]
+then cp -rp /etc/update-motd.d/* "$BKUP/MOTD/"
+echo "Copied MOTD scripts" | tee -a $BKUP_FILE
+fi
+
+
+####################
+##  BACKUP USERS  ##
+####################
+mkdir "$BKUP/USERS"
+if [[ -f /etc/passwd ]]
+then cp -p /etc/passwd "$BKUP/USERS/"
+echo "Copied users in passwd" | tee -a $BKUP_FILE
+fi
+
+
+#######################
+##  SYSTEM SERVICES  ##
+#######################
+if [[ -d /etc/systemd/system ]] && [[ -n "$(ls -A /etc/systemd/system)" ]]
+then mkdir "$BKUP/SERVICES"
+cp -rp /etc/systemd/system/* "$BKUP/SERVICES/"
+echo "Copied systemd services" | tee -a $BKUP_FILE
+else echo -e "${Error}ERROR: Systemd/Services Doesn't exist ${Off}"
+fi
+
+
+###########
+##  SSH  ##
+###########
+if [[ -f /etc/ssh/sshd_config ]]
+then mkdir "$BKUP/SSH"
+cp -rp /etc/ssh/ssh_config /etc/ssh/sshd_config "$BKUP/SSH/"
+echo "Copied sshd_config" | tee -a $BKUP_FILE
+else echo -e "${Error}ERROR: sshd Doesn't exist ${Off}"
+fi
+if [[ -d /etc/ssh/sshd_config.d ]] && [[ -n "$(ls -A /etc/ssh/sshd_config.d)" ]]
+then
+cp -rp /etc/ssh/sshd_config.d "$BKUP/SSH/"
+cp -rp /etc/ssh/ssh_config.d "$BKUP/SSH/"
+echo "Copied sshd_config.d folder" | tee -a $BKUP_FILE
+fi
+
+
+####################
+##  APACHE/NGINX  ##
+####################
+mkdir -p "$BKUP/SERVERS"
+if [[ -d /etc/apache2 ]] && [[ -n "$(ls -A /etc/apache2)" ]]
+then
+cp -rp /etc/apache2 "$BKUP/SERVERS"
+echo "Copied apache" | tee -a $BKUP_FILE
+fi
+if [[ -d /etc/nginx ]] && [[ -n "$(ls -A /etc/nginx)" ]]
+then
+cp -rp /etc/nginx "$BKUP/SERVERS"
+echo "Copied nginx" | tee -a $BKUP_FILE
+fi
+
+
+##############
+##  TOMCAT  ##
+##############
+if [[ -n "$(find /etc -maxdepth 1 -type d -name 'tomcat*' -print -quit)" ]]
+then echo "Found tomcat folder"
+for dir in /etc/tomcat*
+do
+  if [[ -d $dir ]] && [[ -n "$(ls -A $dir)" ]]
+  then dirTomcat="${dir##*/}"
+  running=0
+    if systemctl is-active --quiet $dirTomcat
+    then running=1
+    systemctl stop $dirTomcat
+    echo "  - stopped $dirTomcat"
+    fi
+  mkdir -p "$BKUP/SERVERS/$dirTomcat"
+    if [[ -n "$(ls -A $dirTomcat)" ]]
+    then cp -rp "/etc/$dirTomcat" "$BKUP/SERVERS/$dirTomcat/etc-$dirTomcat/"
+    echo "Copied $dirTomcat root directory" | tee -a $BKUP_FILE
+    fi
+    if [[ -f /etc/default/$dirTomcat ]]
+    then cp -rp /etc/default/$dirTomcat "$BKUP/SERVERS/$dirTomcat/default.$dirTomcat"
+    echo "Copied default $dirTomcat file" | tee -a $BKUP_FILE
+    fi
+    if [[ -d /var/lib/$dirTomcat/webapps ]] && [[ -n  "$(ls -A /var/lib/$dirTomcat/webapps)" ]]
+    then cp -rp /var/lib/$dirTomcat/webapps "$BKUP/SERVERS/$dirTomcat/webapps/"
+    echo "Copied $dirTomcat webapps" | tee -a $BKUP_FILE
+    fi
+    if (( $running ))
+    then systemctl start $dirTomcat
+    echo "  - restarted $dirTomcat"
+    fi
+  fi
+done
+fi
+
+
+###########
+##  SSL  ##
+###########
+if [[ -d /etc/ssl/private ]] && [[ -n "$(ls -A /etc/ssl/private)" ]]
+then mkdir -p "$BKUP/SERVERS/SSL"
+cp -rp /etc/ssl/private "$BKUP/SERVERS/SSL/"
+echo "Copied private ssl files" | tee -a $BKUP_FILE
+else :
+fi
+if [[ -f /etc/ssl/openssl.cnf ]]
+then mkdir -p "$BKUP/SERVERS/SSL"
+cp -rp /etc/ssl/openssl.cnf "$BKUP/SERVERS/SSL/"
+echo "Copied openssl.cnf" | tee -a $BKUP_FILE
+else :
+fi
+
+
+#############
+##  SAMBA  ##
+#############
+if command -v testparm >/dev/null 2>&1
+then mkdir -p "$BKUP/SAMBA"
+testparm -s > "$BKUP/SAMBA/smb_parsed.conf" 2>/dev/null
+echo "Copied smb parameters" | tee -a $BKUP_FILE
+fi
+if [[ -d /etc/samba ]] && [[ -n "$(ls -A /etc/samba)" ]]
+then cp -rp /etc/samba/smb.conf "$BKUP/SAMBA/"
+echo "Copied smb config file" | tee -a $BKUP_FILE
+else :
+fi
+
+
+#################
+##  WEB FILES  ##
+#################
+if [[ -d /var/www/html ]] && [[ -n "$(ls -A /var/www/html)" ]]
+then mkdir -p "$BKUP/SERVERS/WEB-FILES"
+cp -rp /var/www/html/* "$BKUP/SERVERS/WEB-FILES/"
+echo "Copied www files" | tee -a $BKUP_FILE
+else :
+fi
+
+
+###################
+##  MODSECURITY  ##
+###################
+if [[ -d /etc/modsecurity ]] && [[ -n "$(ls -A /etc/modsecurity)" ]]
+then mkdir -p "$BKUP/SERVERS/MODSECURITY"
+cp -rp /etc/modsecurity "$BKUP/SERVERS/MODSECURITY"
+echo "Copied modsecurity" | tee -a $BKUP_FILE
+else :
+fi
+
+
+################
+##  FIREWALL  ##
+################
+mkdir -p "$BKUP/FIREWALL"
+OUT_DIR="$BKUP/FIREWALL"
+
+if command -v iptables-save >/dev/null 2>&1
+then iptables-save > "${OUT_DIR}/iptables-v4.rules"
+echo "Saved IPv4 iptables rules" | tee -a $BKUP_FILE
+FOUND=1
+fi
+
+if command -v ip6tables-save >/dev/null 2>&1
+then ip6tables-save > "${OUT_DIR}/iptables-v6.rules"
+echo "Saved ip6tables rules" | tee -a $BKUP_FILE
+FOUND=1
+fi
+
+if command -v nft >/dev/null 2>&1
+then nft list ruleset > "${OUT_DIR}/nftables.rules"
+echo "Saved nftables ruleset" | tee -a $BKUP_FILE
+FOUND=1
+fi
+
+if command -v ufw >/dev/null 2>&1
+then ufw status verbose > "${OUT_DIR}/ufw.rules"
+echo "Saved UFW ruleset" | tee -a $BKUP_FILE
+FOUND=1
+fi
+
+if [[ -d /etc/ufw ]] && [[ -n "$(find /etc/ufw -maxdepth 1 -type f -name '*.rules' -print -quit)" ]]
+then mkdir -p "$OUT_DIR/UFW"
+cp -rp /etc/ufw/* "$OUT_DIR/UFW/"
+echo "Copied ufw files" | tee -a $BKUP_FILE
+FOUND=1
+fi
+
+if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1
+then firewall-cmd --list-all-zones > "${OUT_DIR}/firewalld-zones.rules"
+echo "Saved firewalld ruleset" | tee -a $BKUP_FILE
+FOUND=1
+fi
+
+if [[ "$FOUND" -eq 0 ]]
+then echo "No supported firewall" 
+rmdir "$OUT_DIR" 2>/dev/null || true
+fi
+
+
+################
+##  FAIL2BAN  ##
+################
+if [[ -d /etc/fail2ban ]] && [[ -n "$(ls -A /etc/fail2ban)" ]]
+then mkdir -p "$BKUP/FAIL2BAN"
+cp -rp /etc/fail2ban "$BKUP/FAIL2BAN"
+echo "Copied fail2ban" | tee -a $BKUP_FILE
+else :
+fi
+
+
+#####################
+##  ETC/SUDOERS.D  ##
+#####################
+if [[ -d /etc/sudoers.d ]] && [[ -n "$(ls -A /etc/sudoers.d)" ]]
+then mkdir -p "$BKUP/SUDOERS.D"
+cp -rp /etc/sudoers.d "$BKUP/SUDOERS.D"
+echo "Copied sudoers.d" | tee -a $BKUP_FILE
+else :
+fi
+
+
+#############
+##  FILES  ##
+#############
+
+# /etc/nftables.conf
+# /etc/msmtprc
+# /etc/sudoers
+# /etc/resolv.conf
+# /etc/rc.local
+# /etc/fstab
+
+FILES=(
+  "/etc/nftables.conf"
+  "/etc/msmtprc"
+  "/etc/sudoers"
+  "/etc/resolv.conf"
+  "/etc/rc.local"
+  "/etc/fstab"
+)
+
+echo "" | tee -a $BKUP_FILE
+echo "Specific Files:" >> $BKUP_FILE
+
+mkdir -p "$BKUP/FILES"
+FILESDIR="$BKUP/FILES"
+for file in "${FILES[@]}"
+do
+  if [ -f "$file" ]
+  then
+  cp "$file" "$FILESDIR/"
+  echo "  [SUCCESS] Copied: $file" | tee -a $BKUP_FILE
+  else echo "  [WARNING] File not found or not a regular file: '$file' (skipping)" >&2
+  fi
+done
+
+echo "" | tee -a $BKUP_FILE
+
+###########
+##  NUT  ##
+###########
+if [[ -d /etc/nut ]] && [[ -n "$(ls -A /etc/nut)" ]]
+then
+mkdir -p "$BKUP/NUT"
+cp -rp /etc/nut "$BKUP/NUT"
+echo "Copied nut" | tee -a $BKUP_FILE
+fi
+
+
+##############
+##  DOCKER  ##
+##############
+CONTAINER_COUNT=$(docker ps -a -q | wc -l)
+if [ "$CONTAINER_COUNT" -gt 0 ]; then
+    echo "Starting docker backup" | tee -a $BKUP_FILE
+    DOCKER_IMAGE_DIR="$BKUP/DOCKER/images"
+    DOCKER_CONFIG_DIR="$BKUP/DOCKER/configs"
+    mkdir -p "$DOCKER_IMAGE_DIR"
+    mkdir -p "$DOCKER_CONFIG_DIR"
+
+    # Loop through and back up each container
+    CONTAINERS=$(docker ps -a --format "{{.Names}}")
+    for CONTAINER in $CONTAINERS; do
+        echo "  Processing container: $CONTAINER" | tee -a $BKUP_FILE
+
+        # Save metadata and environments
+        docker inspect "$CONTAINER" > "$DOCKER_CONFIG_DIR/${CONTAINER}_inspect.json"
+        docker inspect -f '{{range .Config.Env}}{{json .}}{{println}}{{end}}' "$CONTAINER" > "$DOCKER_CONFIG_DIR/${CONTAINER}_env.txt" 2>/dev/null
+
+    # Clean image name for filename safety
+    IMAGE=$(docker inspect -f '{{.Config.Image}}' "$CONTAINER")
+    SAFE_IMAGE_NAME=$(echo "$IMAGE" | tr '/:' '__')
+        
+        # Save image archive
+        if docker save -o "$DOCKER_IMAGE_DIR/${SAFE_IMAGE_NAME}.tar" "$IMAGE"; then
+            echo "  -> Configuration and image ($IMAGE) saved." | tee -a $BKUP_FILE
+        else
+            echo "  -> WARNING: Failed to save image for $CONTAINER." | tee -a $BKUP_FILE
+        fi
+    done
+else
+    echo "NOTICE: No Docker containers found on this host. Skipping Docker backup section." | tee -a $BKUP_FILE
+fi
+echo "" | tee -a $BKUP_FILE
+
+########################
+##  HOME DIRECTORIES  ##
+########################
+if [[ -d /home ]] && [[ -n "$(ls -A /home)" ]]
+then
+mkdir "$BKUP/HOMES"
+echo "Copying home directories..." | tee -a $BKUP_FILE
+
+echo ""
+echo "+++++++++++++++++++++++" >> $BKUP_FILE
+echo "+       EXCLUDED      +" >> $BKUP_FILE
+echo "+ from Home directory +" >> $BKUP_FILE
+echo "+++++++++++++++++++++++" >> $BKUP_FILE
+{
+echo "   -/.cache"
+echo "   -/cache"
+echo "   -/go/pkg"
+echo "   -/whisper/venv"
+echo "   -/Music"
+} >> $BKUP_FILE
+
+rsync -aAXH \
+--exclude='**/.cache/' \
+--exclude='**/cache/' \
+--exclude='**/go/pkg/' \
+--exclude='**/whisper/venv/' \
+--exclude='**/Music' \
+--info=progress2 "/home/" "$BKUP/HOMES/"
+else
+echo -e "${Error}ERROR: home directory Doesn't exist ${Off}"
+fi
+
+
+if [[ "${REMOVE_RSYNC:-0}" -eq 1 ]]
+then echo "Removing rsync" | tee -a $BKUP_FILE
+apt remove rsync -y 
+fi
+echo -e "\nComplete." >> $BKUP_FILE
+
+
+###########
+##  ZIP  ##
+###########
+echo "Installing zip package"
+apt install zip -y
+echo -e "\ncompressing bkup\n"
+(cd $BKUP && zip -qq -r $ZIP_FILE .)
+
+
+################
+##  COMPLETE  ##
+################
+rm -r $BKUP_TEMP
+echo -e "\nCompleted."
+
+ZIP_SIZE=$(du -h $ZIP_FILE | cut -f1)
+echo -e "Check\n $ZIP_FILE  ($ZIP_SIZE) \nFor backup file"
+exit 0
