@@ -242,7 +242,7 @@ ask_RPI_Scripts () {
 echo ""
 read -r -p "Do you want to install some basic scripts in $SUDO_USER home folder?" scripts_input
 if [[ ${scripts_input,,} == "y" || ${scripts_input,,} == "yes" ]]
-then wget "https://github.com/TROUBLESOM0/RPi-Scripts/releases/latest/download/Scripts_Install.sh"
+then wget "$RPI_SCRIPTS_URL"
 bash Scripts_Install.sh
 else return 0
 fi
@@ -316,7 +316,7 @@ echo "***************************************************"
   cat authorized_keys >> /home/$key_User/.ssh/authorized_keys
 
     if [[ -s /home/$key_User/.ssh/authorized_keys ]]
-    then :
+    then rm -f authorized_keys
     else echo "ERROR VERIFYING authorized_keys FILE IN USERS FOLDER"
     exit 1
     fi
