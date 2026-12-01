@@ -530,7 +530,7 @@ fi
 link_Check () {
 echo -e "\nChecking if download link is valid..."
 #gitLink=$(curl -fsSL "$baseLink" | jq -er '.zipball_url')
-if ! curl -sfIL "$baseLink"
+if ! curl -sfIL "$baseLink" >/dev/null
 then echo -e "${Error}ERROR: Unable to verify GitHub download URL. ${Off}"
 exit 1
 else echo "Link verification passed."
