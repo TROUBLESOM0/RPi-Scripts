@@ -121,7 +121,7 @@ then echo "$value"
 fi
 done
 dot_delay
-echo " scripts into '$bin'"
+echo " into '$bin'"
 dot_delay
 s5
 echo "Setting permissions and installing into '$bin'"
