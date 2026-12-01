@@ -69,7 +69,7 @@ echo "If this device is a raspberry pi that has a physical button installed,"
 read -p "Do you want to configure PowerKey Off? [y/n]" pwr_input
 pwr_input="${pwr_input,,}"
 if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
-then
+then systemd-analyze cat-config systemd/logind.conf | grep -P '(?<!\S)HandlePowerKey=poweroff(?!\S)' >/dev/null || echo "false"
 printf '
 HandlePowerKey=poweroff
 PowerKeyIgnoreInhibited=yes
