@@ -67,6 +67,7 @@ fi
 ask_PowerButton () {
 echo "If this device is a raspberry pi that has a physical button installed,"
 read -p "Do you want to configure PowerKey Off? [y/n]" pwr_input
+pwr_input="${pwr_input,,}"
 if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
 then
 printf '
@@ -248,6 +249,8 @@ host_input="${host_input,,}"
 if [[ "$host_input" == "y" || "$host_input" == "yes" ]]
 then read -p "Enter new hostname:" NewHost
 hostnamectl set-hostname "$NewHost"
+sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$NewHost/" /etc/hosts
+HOSTNAME=$(hostname)
 echo "Hostname set to - $HOSTNAME"
 else
 echo "Keeping current hostname: $HOSTNAME"
@@ -265,7 +268,10 @@ read -p "Do you want to remove a user? [y/n]" DelUser_input
 DelUser_input="${DelUser_input,,}"
 if [[ "$DelUser_input" == "y" || "$DelUser_input" == "yes" ]]
 then read -p "Name of user to remove:" DelUser
-deluser --remove-home $DelUser
+  if [[ "$DelUser" == "root" || "$DelUser" == "$SUDO_USER" ]]
+  then echo "Can Not remove $DelUser (root or the user running this script)"
+  else deluser --remove-home $DelUser
+  fi
 else :
 fi
 }
@@ -323,7 +329,6 @@ break
 ;;
 *)
 echo "Must enter [Y/n]"
-exit 0
 ;;
 esac
 done
@@ -347,7 +352,6 @@ exit 0
 ;;
 *)
 echo "Must enter [Y/n]"
-exit 0
 ;;
 esac
 done
