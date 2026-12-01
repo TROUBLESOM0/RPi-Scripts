@@ -32,7 +32,7 @@ bin=/bin/
 baseLink="https://github.com/TROUBLESOM0/RPi-Scripts/archive/refs/heads/Scripts.zip"
 gitDir="RPi-Scripts-Scripts"
 scriptsDir="RPI-Scripts"
-gitDL="Scripts.zip"
+gitDL_ZIP="Scripts.zip"
 DLscript="Scripts_Install.sh"
 motd_file="90-script"
 default_motd_File="/etc/pam.d/sshd"
@@ -59,6 +59,27 @@ do printf "."
   sleep .1
 done
 echo
+}
+#
+######################
+#      CLEAN_UP      #
+######################
+clean_Up () {
+scriptsOwn=$(stat -c %U $scripts)
+echo -e "\nCleaning up and setting permissions"
+
+if [ "$scriptsOwn" != "$SUDO_USER" ]
+then echo "..changing $scripts ownership to $SUDO_USER..."
+chown -R $SUDO_USER:$SUDO_USER $scripts
+else :
+fi
+
+if [ -d $dir/$scriptsDir ]
+then rm -rf $dir/$scriptsDir
+fi
+if [ -f $dir/$DLscript ]
+then rm -f $dir/$DLscript
+fi
 }
 #
 ###############################
@@ -272,16 +293,16 @@ done
 ask_Unzip () {
 if test -d $scriptsDir
 then mv $scriptsDir/ bkup_$scriptsDir.$repeatDate/
-else echo "'$scriptsDir' doesn't exist... Unzipping '$gitDL'"
+else echo "'$scriptsDir' doesn't exist... Unzipping '$gitDL_ZIP'"
 dot_delay
 fi
 
-if test -f $gitDL
+if test -f $gitDL_ZIP
 then
-unzip -qq -o $gitDL && mv $gitDir $scriptsDir
+unzip -qq -o $gitDL_ZIP && mv $gitDir $scriptsDir
 echo "Scripts unzipped to '$scriptsDir'."
 s
-else echo "ERROR: $gitDL doesn't exist."
+else echo "ERROR: $gitDL_ZIP doesn't exist."
 fi
 
 while test -d $scriptsDir
@@ -289,7 +310,7 @@ do
 read -r -p "Do you want to delete the .zip file?" del_zip
 case $del_zip in
 [yY][eE][sS]|[yY])
-rm $gitDL
+rm $gitDL_ZIP
 s1
 echo "Deleted Scripts.zip"
 s3
@@ -298,7 +319,7 @@ break
 ;;
 [nN][oO]|[nN])
 echo "Keeping Scripts.zip"
-chown $SUDO_USER:$SUDO_USER $gitDL
+chown $SUDO_USER:$SUDO_USER $gitDL_ZIP
 #cp_Scripts
 break
 ;;
@@ -318,21 +339,21 @@ do
 read -r -p "Ready to download? [Y/n]" dl_input
 case $dl_input in
 [yY][eE][sS]|[yY])
-echo "Downloading $gitDL"
+echo "Downloading $gitDL_ZIP"
 s1
-wget -qq --timeout=20 --tries=3 -O $gitDL $gitLink
+wget -qq --timeout=20 --tries=3 -O $gitDL_ZIP $gitLink
 # #FOR TESTING ONLY# cp $gitLink $dir
 s1
-if test -f $gitDL
+if test -f $gitDL_ZIP
 then char_repeat 25 "-"
 echo "Download successful"
 char_repeat 25 "-"
 mkdir tmpDir
-unzip -qq $gitDL -d tmpDir/
-rm $gitDL
+unzip -qq $gitDL_ZIP -d tmpDir/
+rm $gitDL_ZIP
 mkdir $gitDir && mv tmpDir/*/* $gitDir/
 rm -r tmpDir
-zip -qq -r $gitDL $gitDir/
+zip -qq -r $gitDL_ZIP $gitDir/
 rm -r $gitDir
 #ask_Unzip
 else echo "Error downloading"
@@ -357,25 +378,25 @@ done
 ask_Replace () {
 while true
 do
-read -r -p "Do you want to replace $gitDL?" rep_input
+read -r -p "Do you want to replace $gitDL_ZIP?" rep_input
 case $rep_input in
 [yY][eE][sS]|[yY])
-echo "Backing up $gitDL"
+echo "Backing up $gitDL_ZIP"
 echo $currentDate
 
 if test -f bkup_Scripts-$currentDate.zip
-then cp $gitDL bkup_Scripts-$repeatDate.zip
-else cp $gitDL bkup_Scripts-$currentDate.zip
+then cp $gitDL_ZIP bkup_Scripts-$repeatDate.zip
+else cp $gitDL_ZIP bkup_Scripts-$currentDate.zip
 chown $SUDO_USER:$SUDO_USER bkup_Scripts*
 fi
 
-rm $gitDL
+rm $gitDL_ZIP
 s3
 echo "Downloading Scripts"
 wget -q --timeout=20 --tries=3 $gitLink
 #wget "http://10.10.10.5:8000/Scripts"
 s1
-if test -f $gitDL
+if test -f $gitDL_ZIP
 then char_repeat 25 "-"
 echo "Download successful."
 char_repeat 25 "-"
@@ -426,7 +447,7 @@ cp $dir/$scriptsDir/* $scripts
 }
 #
 #############################################
-###                INSTALL                ###
+###           INSTALL_SCRIPTS             ###
 #############################################
 #
 # installs from inside /scripts/ folder
@@ -503,33 +524,34 @@ fi
 
 }
 #
-######################
-#      CLEAN_UP      #
-######################
-clean_Up () {
-scriptsOwn=$(stat -c %U $scripts)
-echo -e "\nCleaning up and setting permissions"
-
-if [ "$scriptsOwn" != "$SUDO_USER" ]
-then echo "..changing $scripts ownership to $SUDO_USER..."
-chown -R $SUDO_USER:$SUDO_USER $scripts
-else :
-fi
-
-if [ -d $dir/$scriptsDir ]
-then rm -rf $dir/$scriptsDir
-fi
-if [ -f $dir/$DLscript ]
-then rm -f $dir/$DLscript
+############################
+#         LINK_CHECK       #
+############################
+link_Check () {
+echo -e "\nChecking if download link is valid..."
+#gitLink=$(curl -fsSL "$baseLink" | jq -er '.zipball_url')
+if ! curl -sfIL "$baseLink"
+then echo -e "${Error}ERROR: Unable to verify GitHub download URL. ${Off}"
+exit 1
+else echo "Link verification passed."
 fi
 }
+#
+#############################################
+#              Begin Script                 #
+#############################################
 ############################
-#      Initial Checks      #
+#      Initial_Checks      #
 ############################
 echo "Downloads Raspberry Pi Scripts zip into current folder : '$dir'"
-# Check script is running as root
+# Check script is running with sudo
 if [[ $( whoami ) != "root" ]]
-then echo -e "${Error}ERROR: Must be run as sudo or root ${Off}"
+then echo -e "${Error}ERROR:  Must be run with sudo. ${Off}"
+exit 1
+fi
+# Chech user is NOT root or empty
+if [[ "$userHome" == "/root" || -z "${SUDO_USER:-}" || "${SUDO_USER}" == "root" ]]
+then echo -e "${Error}ERROR:  Must be run as a user other than root. ${Off}"
 exit 1
 fi
 #
@@ -568,21 +590,14 @@ echo "ERROR jq is not installed"
 ask_Installjq
 echo "jq install complete"
 fi
-
-echo -e "\nChecking if download link is valid...\n"
-gitLink=$(curl -fsSL "$baseLink" | jq -er '.zipball_url')
-if [[ -z "$gitLink" ]]
-then echo -e "${Error}ERROR: Unable to retrieve GitHub download URL. ${Off}"
-exit 1
-fi
-
 #
-#############################################
-#              Begin Script                 #
-#############################################
-if test -f $gitDL
-then echo "$gitDL file already exists"
-s1
+#########################
+#      Main Script      #
+#########################
+link_Check
+# Check if Scripts.zip exists in current directory
+if test -f $gitDL_ZIP
+then echo "$gitDL_ZIP file already exists"
 ask_Check_OS
 ask_Replace
 ask_Unzip
