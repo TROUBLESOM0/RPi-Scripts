@@ -101,7 +101,7 @@ uninstall_Docker () {
 echo -e "\n\nUninstalling docker..."
 #echo "Trying something ..."
 
-sudo rm /etc/apt/sources.list.d/docker.list    
+sudo rm /etc/apt/sources.list.d/docker.list
 sudo rm /etc/apt/keyrings/docker*
 sudo apt remove docker-ce docker-ce-cli containerd.io docker-compose-plugin docker-ce-rootless-extras docker-buildx-plugin -y &>/dev/null
 sudo rm -rf /var/lib/docker
