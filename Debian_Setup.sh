@@ -89,21 +89,140 @@ read -p "Do you want to install docker? [y/n]" dock_input
 #convert to lowercase
 dock_input="${dock_input,,}"
 if [[ "$dock_input" == "y" || "$dock_input" == "yes" ]]
-then echo "installing apt-transport-https"
-apt update
-#apt upgrade -y
-apt install apt-transport-https -y
-dpkg -l | grep -qw apt-transport-https
-  if [ $? -eq 0 ]
-  then :
-  else echo -e "\n+++${Error}ERROR${Off} apt-transport-https installation failed. Try installing manually with sudo apt install apt-transport-https\n"
+then
+  # ---- Check the system (architecture, 32/64-bit, RAM) ----
+docker_issue=0
+cpu_arch=$(uname -m)                      # kernel arch (armv6l = Pi Zero / Pi 1)
+pkg_arch=$(dpkg --print-architecture)     # package arch (amd64, arm64, armhf, ...)
+bits=$(getconf LONG_BIT)                  # 32 or 64
+os_id=$(. /etc/os-release && echo "$ID")  # raspbian = 32-bit Raspberry Pi OS
+mem_kb=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+mem_mb=$((mem_kb / 1024))
+echo "Detected: $cpu_arch, $pkg_arch packages, ${bits}-bit, ${mem_mb} MB RAM"
+
+  if [[ "$bits" == "32" ]]
+  then echo -e "\n${Error}WARNING: This is a 32-bit system.${Off}"
+  echo "Many container images are not published for 32-bit ARM/x86, so some will not run."
+  echo "If the hardware supports it, a 64-bit OS is the better choice for Docker."
+  docker_issue=1
   fi
-wget https://get.docker.com/ -O get-docker.sh
-bash get-docker.sh
+
+  # A device with 1 GB of RAM reports a little less than 1048576 kB in MemTotal
+  if (( mem_kb <= 1048576 ))
+  then echo -e "\n${Error}WARNING: Only ${mem_mb} MB of RAM (1 GB or less).${Off}"
+  echo "Docker will run, but resource-intensive containers (databases, Java apps, etc.) may be slow,"
+  echo "be killed when memory runs out, or make the whole system unresponsive."
+  docker_issue=1
+  fi
+
+# Pick the install method. Official packages exist for amd64, arm64, armhf (ARMv7) and ppc64el.
+# ARMv6 also reports "armhf", but the official armhf binaries do not run on it.
+docker_method="official"
+
+  if [[ "$cpu_arch" == "armv6l" ]]
+  then docker_method="apt"
+  docker_issue=1
+  echo "ARMv6 detected: Docker does not provide packages for it."
+  elif [[ "$pkg_arch" != "amd64" && "$pkg_arch" != "arm64" && "$pkg_arch" != "armhf" && "$pkg_arch" != "ppc64el" ]]
+  then docker_method="apt"
+  docker_issue=1
+  echo "No official Docker packages for $pkg_arch."
+  fi
+  
+  # Ask Docker's own repository whether it publishes this distro + release
+  # (https://download.docker.com/linux/<distro>/dists/<release>/). If the site is
+  # unreachable we cannot tell, so we keep the official method and let the fallback handle failures.
+  if [[ "$docker_method" == "official" ]] && command -v curl >/dev/null 2>&1
+  then codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+  
+    if curl -fsI -m 10 "https://download.docker.com/linux/$os_id/dists/$codename/Release" >/dev/null 2>&1
+    then :
+    elif curl -fsI -m 10 "https://download.docker.com/linux/" >/dev/null 2>&1
+    then docker_method="apt"
+    docker_issue=1
+    echo -e "\nDocker does not publish packages for $os_id $codename."
+    fi
+    
+  fi
+
+  if [[ "$docker_method" == "official" && "$bits" == "32" && "$os_id" == "raspbian" ]]
+  then echo -e "\nNote: Docker's packages for 32-bit Raspberry Pi OS end with Docker Engine v28; newer major versions will not be published for it."
+  fi
+
+  if [[ "$docker_issue" == "1" ]]
+  then echo -e "\nPotential issues were found. To see which distributions and architectures Docker publishes packages for, visit:"
+  echo "https://download.docker.com/linux/"
+  echo ""
+  echo "Install method that would be used: $docker_method (official = get.docker.com script, apt = docker.io from the Debian repositories)"
+  read -p "Do you want to continue installing docker anyway? [y/N]" docker_continue
+  docker_continue="${docker_continue,,}"
+  
+    if [[ "$docker_continue" != "y" && "$docker_continue" != "yes" ]]
+    then echo "Skipping docker installation"
+    return 0
+    fi
+    
+  fi
+  # ---- end of system checks ----
+
+  if [[ "$docker_method" == "official" ]]
+  then echo "Installing Docker Engine and Docker Compose with the official script (get.docker.com)"
+  echo "installing apt-transport-https"
+  apt update
+  #apt upgrade -y
+  apt install apt-transport-https -y
+  dpkg -l | grep -qw apt-transport-https
+  
+    if [ $? -eq 0 ]
+    then :
+    else echo -e "\n+++${Error}ERROR${Off} apt-transport-https installation failed. Try installing manually with sudo apt install apt-transport-https\n"
+    fi
+    
+  wget https://get.docker.com/ -O get-docker.sh
+  bash get-docker.sh
+  
+    if ! command -v docker >/dev/null 2>&1
+    then echo -e "\n${Error}ERROR${Off} Official Docker install did not complete. Falling back to docker.io from apt."
+    echo "Supported platforms: https://download.docker.com/linux/"
+    docker_method="apt"
+    fi
+    
+  fi
+
+  if [[ "$docker_method" == "apt" ]]
+  then echo "Installing docker.io from apt"
+  apt update
+  apt install docker.io -y
+  fi
+
+  # ---- Docker Compose ----
+  if ! command -v docker >/dev/null 2>&1
+  then echo -e "\n${Error}ERROR${Off} Docker was not installed."
+  echo "Supported platforms: https://download.docker.com/linux/"
+  elif docker compose version >/dev/null 2>&1
+  then echo "Docker Compose plugin installed: $(docker compose version)"
+  else echo "Installing Docker Compose from apt"
+  
+    if apt-cache show docker-compose-v2 >/dev/null 2>&1
+    then apt install docker-compose-v2 -y
+    else apt install docker-compose -y
+    fi
+    
+    if docker compose version >/dev/null 2>&1
+    then echo "Docker Compose installed: $(docker compose version)"
+    elif docker-compose version >/dev/null 2>&1
+    then echo "Docker Compose installed: $(docker-compose version)"
+    echo "On this system use the command 'docker-compose' (with a hyphen)."
+    else echo -e "\n${Error}ERROR${Off} Docker Compose could not be installed."
+    echo "Supported platforms: https://download.docker.com/linux/"
+    fi
+    
+  fi
+echo ""
 read -p "Enter user to attach docker group:" dockGroup_input
 usermod -aG docker $dockGroup_input
-#
-# Creating docker folder
+
+  # Creating docker folder
   if [[ -d $docksc ]]
   then echo ""
   echo "Storing docker compose files in $docksc"
