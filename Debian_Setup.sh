@@ -1,0 +1,370 @@
+#!/bin/bash
+#
+#   Interactive setup script for Debian systems (specifically Raspberry Pi).
+#   - Create Users 
+#   - Give sudo access
+#   - Update the hostname
+#   - Generate SSH keys
+#   - Install helper scripts
+#   - Install Docker (with ARMv6 detection and an option to install docker.io via apt)
+#   - Configure a physical power button
+#   Each setting provides an option to skip if desired.
+
+##################
+# variables
+Error='\033[1;31m'
+Off='\033[0m'
+userHome=$(eval echo "~$SUDO_USER")
+docksc="$userHome/docker_sc"
+sshkey_generated=0
+RPI_SCRIPTS_URL="https://raw.githubusercontent.com/TROUBLESOM0/RPi-Scripts/refs/heads/Scripts/Scripts_Install.sh"
+############################
+#      Initial Checks      #
+############################
+# Check script is running with sudo
+if [[ $( whoami ) != "root" ]]
+then echo -e "${Error}ERROR:  Must be run with sudo. ${Off}"
+exit 1
+fi
+# Chech user is NOT root or empty
+if [[ "$userHome" == "/root" || -z "${SUDO_USER:-}" || "${SUDO_USER}" == "root" ]]
+then echo -e "${Error}ERROR:  Must be run as a user other than root. ${Off}"
+exit 1
+fi
+
+#
+######################
+###   ASK_END    ###
+######################
+ask_END () {
+echo -e "\n\n*** Don't forget to move the private ssh key off this machine if it was set up ***"
+
+case "$sshkey_generated" in
+  1) key_file="/home/$key_User/$HOSTNAME.pem" ;;
+  2) key_file="/home/$key_User/$pub.pem" ;;
+  *) key_file="" ;;
+esac
+
+if [[ -n "$key_file" && -f "$key_file" ]]
+then cat "$key_file"
+echo ""
+echo "--- this is end of private key ---"
+echo "Once moved off of server, and tested working, you should delete it from this server"
+echo "permissions should be set to rw by owner"
+echo "***"
+echo "FOR SECURITY SETTINGS SEE SSHD_CONFIG IN /etc/sshd/"
+echo "To list all ssh settings run ' sudo sshd -T ' "
+echo "See sshd_simple_conf.sh"
+echo "***"
+else :
+fi
+
+}
+#
+###########################
+###   ASK_POWERBUTTON   ###
+###########################
+ask_PowerButton () {
+echo "If this device is a raspberry pi that has a physical button installed,"
+read -p "Do you want to configure PowerKey Off? [y/n]" pwr_input
+if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
+then
+printf '
+HandlePowerKey=poweroff
+PowerKeyIgnoreInhibited=yes
+' >> /etc/systemd/logind.conf
+fi
+# add
+#  HandlePowerKey=poweroff
+#  PowerKeyIgnoreInhibited=yes
+# to /etc/systemd/logind.conf if a powerbutton exists
+}
+#
+#######################
+###   ASK_DOCKER    ###
+#######################
+ask_docker () {
+read -p "Do you want to install docker? [y/n]" dock_input
+#convert to lowercase
+dock_input="${dock_input,,}"
+if [[ "$dock_input" == "y" || "$dock_input" == "yes" ]]
+then echo "installing apt-transport-https"
+apt update
+#apt upgrade -y
+apt install apt-transport-https -y
+dpkg -l | grep -qw apt-transport-https
+  if [ $? -eq 0 ]
+  then :
+  else echo -e "\n+++${Error}ERROR${Off} apt-transport-https installation failed. Try installing manually with sudo apt install apt-transport-https\n"
+  fi
+wget https://get.docker.com/ -O get-docker.sh
+bash get-docker.sh
+read -p "Enter user to attach docker group:" dockGroup_input
+usermod -aG docker $dockGroup_input
+#
+# Creating docker folder
+  if [[ -d $docksc ]]
+  then echo ""
+  echo "Storing docker compose files in $docksc"
+  else echo ""
+  mkdir $docksc
+  echo "Storing docker compose files in $docksc"
+  fi
+
+else :
+fi
+}
+#
+############################
+###   ASK_RPI_SCRIPTS    ###
+############################
+ask_RPI_Scripts () {
+echo ""
+read -r -p "Do you want to install some basic scripts in $SUDO_USER home folder?" scripts_input
+if [[ ${scripts_input,,} == "y" || ${scripts_input,,} == "yes" ]]
+then wget "https://github.com/TROUBLESOM0/RPi-Scripts/releases/latest/download/Scripts_Install.sh"
+bash Scripts_Install.sh
+else return 0
+fi
+}
+#
+#####################
+###   ASK_SSHD    ###
+#####################
+ask_sshd () {
+read -p "Do you want to create a new ssh key? [y/n]" key_input
+#convert to lowercase
+key_input="${key_input,,}"
+if [[ "$key_input" == "y" || "$key_input" == "yes" ]]
+then
+echo "What do you want to use for the name of private key?"
+echo "1) hostname = $HOSTNAME"
+pub=$(curl -s ifconfig.me)
+echo "2) ip address = $pub"
+read -p "Type (1) or (2) :" host_Type
+case $host_Type in
+1)
+ssh-keygen -t ecdsa -b 256 -C none -f authorized_keys
+mv authorized_keys $HOSTNAME.pem
+mv authorized_keys.pub authorized_keys
+chmod 600 $HOSTNAME.pem
+chmod 600 authorized_keys
+echo "Public file changed to 'authorized_keys'"
+sshkey_generated=1
+;;
+2)
+ssh-keygen -t ecdsa -b 256 -C none -f authorized_keys
+mv authorized_keys $pub.pem
+mv authorized_keys.pub authorized_keys
+chmod 600 $pub.pem
+chmod 600 authorized_keys
+echo "Public file changed to 'authorized_keys'"
+sshkey_generated=2
+;;
+*)
+echo "Must enter [1 or 2]"
+exit 1
+;;
+esac
+
+echo ""
+echo "***************************************************"
+echo ""
+echo "    Configuring the user for the new key..."
+echo "Name of User to use for key (must be one of below):"
+ls /home
+echo ""
+echo "***************************************************"
+read -p "YOU MUST ENTER NAME OF A CURRENT USER (SEE ABOVE ^): " key_User
+echo "***************************************************"
+echo ""
+echo "***************************************************"
+if [[ -d /home/$key_User/.ssh ]]
+then :
+else mkdir /home/$key_User/.ssh
+fi
+if [[ -f authorized_keys ]]
+then mv authorized_keys /home/$key_User/.ssh/authorized_keys
+  if [[ -f /home/$key_User/.ssh/authorized_keys ]]
+  then :
+  else echo "ERROR VERIFYING authorized_keys FILE IN USERS FOLDER"
+  exit 1
+  fi
+echo "public key moved to .ssh folder for user: $key_User"
+chmod 600 /home/$key_User/.ssh/authorized_keys
+chown -R $key_User:$key_User /home/$key_User/.ssh
+echo "permissions set"
+echo "You need to move '$HOSTNAME.pem or $pub.pem' off of server---"
+echo "--- this is private key --- (copy it)"
+echo ""
+if [[ -f $HOSTNAME.pem ]]
+then cat $HOSTNAME.pem
+mv $HOSTNAME.pem /home/$key_User/$HOSTNAME.pem
+elif [[ -f $pub.pem ]]
+then cat $pub.pem
+mv $pub.pem /home/$key_User/$pub.pem
+else echo "Can't find private key file...It should be here somewhere"
+fi
+echo ""
+echo "--- this is end of private key ---"
+echo -e "\nYour private key should be in home directory: /home/$key_User"
+echo "Once moved off of server, and tested working, you should delete it from this server"
+echo "permissions should be set to rw by owner"
+echo "***"
+echo "FOR BEST SECURITY CHANGE SSHD_CONFIG IN /etc/sshd/"
+echo "See sshd_simple_conf.sh"
+echo "***"
+
+else echo "Unable to locate authorized_keys file"
+exit 1
+fi
+
+else :
+fi
+}
+#
+#####################
+###   ASK_HOST    ###
+#####################
+ask_Host () {
+echo "Current hostname: $HOSTNAME"
+read -p "Do you want to change hostname of server? [y/n]" host_input
+#convert to lowercase
+host_input="${host_input,,}"
+if [[ "$host_input" == "y" || "$host_input" == "yes" ]]
+then read -p "Enter new hostname:" NewHost
+hostnamectl set-hostname "$NewHost"
+echo "Hostname set to - $HOSTNAME"
+else
+echo "Keeping current hostname: $HOSTNAME"
+fi
+}
+#
+########################
+###   ASK_DELUSER    ###
+########################
+ask_DelUser () {
+echo "List of current users"
+ls /home
+read -p "Do you want to remove a user? [y/n]" DelUser_input
+#convert to lowercase
+DelUser_input="${DelUser_input,,}"
+if [[ "$DelUser_input" == "y" || "$DelUser_input" == "yes" ]]
+then read -p "Name of user to remove:" DelUser
+deluser --remove-home $DelUser
+else :
+fi
+}
+#
+#############################
+###   ASK_PASSWORDLESS    ###
+#############################
+ask_Passwordless () {
+read -p "Do you want to Add Passwordless Access to a user account? [y/n]" pwdless_input
+#convert to lowercase
+pwdless_input="${pwdless_input,,}"
+if [[ "$pwdless_input" == "y" || "$pwdless_input" == "yes" ]]
+then read -p "Name of user to give passwdless access: " PwdUser
+  if id -u "$PwdUser" >/dev/null 2>&1
+  then tmpfile=$(mktemp /tmp/Debian_Setup_sudoers-pwdless.XXXXX)
+  echo "$PwdUser ALL=(ALL) NOPASSWD: ALL" > "$tmpfile"
+    if visudo -cf "$tmpfile" >/dev/null
+    then sudoersfile="/etc/sudoers.d/010_${PwdUser//./_}-nopasswd"  #replace "." in username with "_"
+    install -m 0440 -o root -g root "$tmpfile" "$sudoersfile"
+      if [[ -s $sudoersfile ]]
+      then echo "  Added $PwdUser to 'sudoers.d'"
+      else echo "Failed to create file in /etc/sudoers.d/"
+      fi
+    else echo  -e "${Error}ERROR:  Validation check failed in visudo. Nothing added to sudoers.d. ${Off}"
+    fi
+  rm -f "$tmpfile"
+  else echo "User Doesn't Exist"
+  fi
+else :
+fi
+}
+#
+#####################
+###   ASK_USER    ###
+#####################
+ask_User () {
+echo "Current Users:"
+ls /home
+while true
+do
+read -r -p "Do you want to create a new user? [Y/n]" ask_user_input
+case $ask_user_input in
+[yY][eE][sS]|[yY])
+read -p "Enter new user name:" NewUser
+echo "Adding $NewUser"
+adduser $NewUser
+echo -e "\nGiving sudo permissions to $NewUser"
+usermod -aG sudo $NewUser
+echo "List of current users"
+ls /home
+;;
+[nN][oO]|[nN])
+echo "No user created"
+break
+;;
+*)
+echo "Must enter [Y/n]"
+exit 0
+;;
+esac
+done
+}
+#
+#####################
+###   ASK_START   ###
+#####################
+ask_Start () {
+while true
+do
+read -r -p "Start script to setup New Debian? [Y/n]" ask_start_input
+case $ask_start_input in
+[yY][eE][sS]|[yY])
+echo "Starting script..."
+break
+;;
+[nN][oO]|[nN])
+echo "Cancelled"
+exit 0
+;;
+*)
+echo "Must enter [Y/n]"
+exit 0
+;;
+esac
+done
+}
+#
+#############################################
+#              Begin Script                 #
+#############################################
+#
+echo "This will:"
+echo "1. Create a new user, with sudo permission."
+echo "--- option to delete existing user"
+echo "--- option to add password-less access to sudo permissions"
+echo "2. Change the hostname."
+echo "3. Create ssh-keys (**** External Work Required ****)."
+echo "4. Update all packages."
+echo "5. Install docker"
+echo "6. Then, install yacht-docker-manager."
+echo ""
+echo "You should receive queries for every task"
+echo ""
+ask_Start
+ask_User
+ask_Passwordless
+ask_DelUser
+ask_Host
+ask_sshd
+ask_RPI_Scripts
+ask_docker
+ask_PowerButton
+ask_END
+echo "Setup Complete."
+
+exit 0
