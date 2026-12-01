@@ -179,47 +179,61 @@ read -p "YOU MUST ENTER NAME OF A CURRENT USER (SEE ABOVE ^): " key_User
 echo "***************************************************"
 echo ""
 echo "***************************************************"
-if [[ -d /home/$key_User/.ssh ]]
-then :
-else mkdir /home/$key_User/.ssh
-fi
-if [[ -f authorized_keys ]]
-then mv authorized_keys /home/$key_User/.ssh/authorized_keys
-  if [[ -f /home/$key_User/.ssh/authorized_keys ]]
-  then :
-  else echo "ERROR VERIFYING authorized_keys FILE IN USERS FOLDER"
+
+  if ! id -u "$key_User" >/dev/null 2>&1
+  then echo "User $key_User doesn't exist"
+  rm -f authorized_keys authorized_keys.pub "$HOSTNAME.pem" "$pub.pem"
   exit 1
   fi
-echo "public key moved to .ssh folder for user: $key_User"
-chmod 600 /home/$key_User/.ssh/authorized_keys
-chown -R $key_User:$key_User /home/$key_User/.ssh
-echo "permissions set"
-echo "You need to move '$HOSTNAME.pem or $pub.pem' off of server---"
-echo "--- this is private key --- (copy it)"
-echo ""
-if [[ -f $HOSTNAME.pem ]]
-then cat $HOSTNAME.pem
-mv $HOSTNAME.pem /home/$key_User/$HOSTNAME.pem
-elif [[ -f $pub.pem ]]
-then cat $pub.pem
-mv $pub.pem /home/$key_User/$pub.pem
-else echo "Can't find private key file...It should be here somewhere"
-fi
-echo ""
-echo "--- this is end of private key ---"
-echo -e "\nYour private key should be in home directory: /home/$key_User"
-echo "Once moved off of server, and tested working, you should delete it from this server"
-echo "permissions should be set to rw by owner"
-echo "***"
-echo "FOR BEST SECURITY CHANGE SSHD_CONFIG IN /etc/sshd/"
-echo "See sshd_simple_conf.sh"
-echo "***"
 
-else echo "Unable to locate authorized_keys file"
-exit 1
-fi
+  if [[ -d /home/$key_User/.ssh ]]
+  then :
+  else mkdir /home/$key_User/.ssh
+  fi
 
-else :
+  if [[ -s authorized_keys ]]
+  then [[ -s /home/$key_User/.ssh/authorized_keys && -n "$(tail -c1 /home/$key_User/.ssh/authorized_keys)" ]] && echo >> /home/$key_User/.ssh/authorized_keys
+  cat authorized_keys >> /home/$key_User/.ssh/authorized_keys
+
+    if [[ -s /home/$key_User/.ssh/authorized_keys ]]
+    then :
+    else echo "ERROR VERIFYING authorized_keys FILE IN USERS FOLDER"
+    exit 1
+    fi
+  
+  echo "public key added to .ssh folder for user: $key_User"
+  chmod 600 /home/$key_User/.ssh/authorized_keys
+  chown -R $key_User:$key_User /home/$key_User/.ssh
+  echo "permissions set"
+  echo "You need to move '$HOSTNAME.pem or $pub.pem' off of server---"
+  echo "--- this is private key --- (copy it)"
+  echo ""
+
+    if [[ -f $HOSTNAME.pem ]]
+    then cat $HOSTNAME.pem
+    mv $HOSTNAME.pem /home/$key_User/$HOSTNAME.pem
+    chown $key_User:$key_User /home/$key_User/$HOSTNAME.pem
+    elif [[ -f $pub.pem ]]
+    then cat $pub.pem
+    mv $pub.pem /home/$key_User/$pub.pem
+    chown $key_User:$key_User /home/$key_User/$pub.pem
+    else echo -e "\nCan't find private key file...It should be here somewhere\n"
+    fi
+
+  echo ""
+  echo "--- this is end of private key ---"
+  echo -e "\nYour private key should be in home directory: /home/$key_User"
+  echo "Once moved off of server, and tested working, you should delete it from this server"
+  echo "permissions should be set to rw by owner"
+  echo "***"
+  echo "FOR BEST SECURITY CHANGE SSHD_CONFIG IN /etc/sshd/"
+  echo "See sshd_simple_conf.sh"
+  echo "***"
+
+  else echo "Unable to locate authorized_keys file"
+  exit 1
+  fi
+
 fi
 }
 #
