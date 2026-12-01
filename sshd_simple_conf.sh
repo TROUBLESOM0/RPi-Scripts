@@ -8,7 +8,7 @@
 #
 # Check script is running as root
 if [[ $( whoami ) != "root" ]]
-then echo -e "${Error}ERROR${Off} Must be run as sudo or root"
+then echo -e "ERROR: Must be run as sudo or root"
 exit 1
 fi
 # Is an SSH service registered?
@@ -26,9 +26,7 @@ if [ -n "$COMMAND_CHECK" ] || [ -n "$PORT_CHECK" ]; then
     [ -n "$PORT_CHECK" ] && echo "   - Listening on Port 22"
 else
     echo "No SSH server detected."
-    echo "Installing OpenSSH Server."
-    apt install openssh-server -y
-    echo ""
+    exit 0
 fi
 
 SSH_FILE=/etc/ssh/sshd_config
@@ -49,7 +47,7 @@ echo "PasswordAuthentication no"
 echo "PermitEmptyPasswords no"
 echo "UsePAM no"
 echo "AuthenticationMethods publickey"
-echo "AllowUsers USERNAME"
+echo "AllowUsers [USERNAME]"
 echo "----------------------------------------------"
 echo
 echo " Remember, you're about to remove password authentication!!!"
@@ -103,5 +101,5 @@ echo "<---------------------------------------------------------------------->"
 echo -e "\nIf you are happy with output, You just need to:"
 echo " 1) Again, make sure keypairs are complete and in right places w/ correct permissions."
 echo " 2) Restart sshd daemon with ' sudo systemctl restart sshd ' "
-echo "Reference Setup_Debian at https://github.com/TROUBLESOM0/Setup_Debian "
+echo "The ssh keys may have been made with 'Debian_Setup.sh'. Reference that at:  https://github.com/TROUBLESOM0/RPi-Scripts "
 exit 0
