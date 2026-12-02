@@ -223,34 +223,16 @@ done
 ###   ASK_INSTALLJQ   ###
 ##########################
 ask_Installjq () {
-while true
-do
-read -r -p "Do You Want To Install jq? [Y/n]" ask_jq_input
-case $ask_jq_input in
-[yY][eE][sS]|[yY])
 echo "Installing jq"
 s
 sudo apt install jq -y -qq > /dev/null
 s
 if type jq &>/dev/null
-then :
+then echo "jq install complete"
 else
 echo "jq installation failed. Try installing manually with sudo apt install jq"
 exit 1
 fi
-break
-;;
-[nN][oO]|[nN])
-echo "Install Cancelled"
-break
-;;
-*)
-echo "Must enter [Y/n]"
-s
-exit 0
-;;
-esac
-done
 }
 #
 ###########################
