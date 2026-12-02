@@ -76,26 +76,27 @@ else return 0
 fi
 
 if [[ -f "/etc/systemd/logind.conf" && -f $PWRBUTTON_FILE || -f $PWRBUTTON_MOTD ]]
-then echo "Verified config file exists for power-button."
-else echo "Unable to determine power gadget is installed."
+then echo "  Verified config file exists for power-button."
+else echo "  Unable to determine power gadget is installed."
 read -p "Do you want to run 'apt install rpi-usb-gadget' : " pwr_input
 pwr_input="${pwr_input,,}"
-
   if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
-  then apt install rpi-usb-gadget
+  then apt install rpi-usb-gadget -y
   else return 0
   fi
-  
-systemd-analyze cat-config systemd/logind.conf | grep -P '(?<!\S)HandlePowerKey=poweroff(?!\S)' >/dev/null || return 1
+fi
+
+if systemd-analyze cat-config systemd/logind.conf | grep -P '(?<!\S)HandlePowerKey=poweroff(?!\S)' >/dev/null
+then
 printf '
 HandlePowerKey=poweroff
 PowerKeyIgnoreInhibited=yes
 ' >> /etc/systemd/logind.conf
+echo -e "  Power key configured.\n"
+else systemd-analyze cat-config systemd/logind.conf | grep -P '(?<!\S)HandlePowerKey=poweroff(?!\S)'
+echo -e "  Power key already configured.\n"
 fi
-# add
-#  HandlePowerKey=poweroff
-#  PowerKeyIgnoreInhibited=yes
-# to /etc/systemd/logind.conf if a powerbutton exists
+
 }
 #
 #######################
