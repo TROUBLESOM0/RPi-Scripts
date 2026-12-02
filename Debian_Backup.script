@@ -58,7 +58,7 @@ then OS_BIT_NUMBER="64bit"
 elif [[ $OS_BIT2 == "32" ]]
 then OS_BIT_NUMBER="32bit"
 elif [[ $OS_BIT2 == "64" ]]
-OS_BIT_NUMBER="64bit"
+then OS_BIT_NUMBER="64bit"
 else OS_BIT_NUMBER="Architecture Unknown"
 fi
 echo "$OS_BIT_NUMBER"
