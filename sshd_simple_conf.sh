@@ -22,7 +22,7 @@ COMMAND_CHECK=$(command -v sshd)
 
 if [ -n "$COMMAND_CHECK" ] || [ -n "$PORT_CHECK" ]; then
     echo "An SSH server is detected."
-    [ -n "$COMMAND_CHECK" ] && echo "   - Binary: $COMMAND_CHECK"
+    [ -n "$COMMAND_CHECK" ] && echo "   - Location: $COMMAND_CHECK"
     [ -n "$PORT_CHECK" ] && echo "   - Listening on Port 22"
 else
     echo "No SSH server detected."
