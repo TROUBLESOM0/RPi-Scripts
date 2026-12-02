@@ -24,11 +24,10 @@ PWRBUTTON_FILE="/etc/modules-load.d/usb-gadget.conf"
 PWRBUTTON_MOTD="/etc/update_motd.d/20-rpi-usb-gadget"
 _bcmd="/boot/cmdline.txt"
 new_bcmd="/boot/firmware/cmdline.txt"
-_bcmdbk="$_userHome/cmdline.txt.bk"
+_bcmdbk="$userHome/cmdline.txt.bk"
 _bcfg="/boot/config.txt"
 new_bcfg="/boot/firmware/config.txt"
 _bcfgbk="$userHome/config.txt.bk"
-lastconfLine=$(tail -n 1 "$_bcfg")
 ############################
 #      Initial Checks      #
 ############################
@@ -126,12 +125,14 @@ fi
 echo -e "\n Appending dtoverlay=dwc2 to end of $_bcfg"
 if [[ -f $_bcfg ]]
 then cp $_bcfg $_bcfgbk
-else echo "$_bcfg doesn't exist. No change"
+else echo -e "${Error}Error:  $_bcfg doesn't exist. No change ${Off}"
 return 1
 fi
     
-if [[ "$lastconfLine" != "dtoverlay=dwc2" ]]
-then echo -n "dtoverlay=dwc2" >> $_bcfg
+if grep -qE '^[[:space:]]*dtoverlay=dwc2([,[:space:]]|$)' $_bcfg
+then echo "Already added."
+else [[ -n "$(tail -c1 $_bcfg)" ]] && echo >> $_bcfg  #goto lastline
+echo "dtoverlay=dwc2" >> $_bcfg
 echo "$_bcfg updated"
 else echo "Already added."
 return 0
@@ -146,9 +147,8 @@ return 1
 fi
 
 if ! grep -q '\brootwait\b' $_bcmd
-then echo "${Error}Error: 'rootwait' missing in $_bcmd. No change${Off}"
+then echo -e "${Error}Error: 'rootwait' missing in $_bcmd. No change ${Off}"
 return 1
-else
 fi
 
 if ! grep -q 'modules-load=dwc2,g_ether' $_bcmd
@@ -343,6 +343,7 @@ usermod -aG docker $dockGroup_input
   else echo ""
   mkdir $docksc
   echo "Storing docker compose files in $docksc"
+  chown -R "$dockGroup_input":"$dockGroup_input" $docksc
   fi
 
 else :
