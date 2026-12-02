@@ -23,20 +23,20 @@ scriptsDir="RPI-Scripts"
 gitDL="Scripts.zip"
 gitLink="https://github.com/TROUBLESOM0/RPi-Scripts/archive/refs/heads/Scripts.zip"
 LOG_FILE=$userHome/uninstall_scripts-$currentDate.log
-DLscript="Scripts_Install.sh"
+DLscript="$userHome/Scripts_Install.sh"
 
 #
 ######################
 ###   ASK_UPDATE   ###
 ######################
 ask_Update () {
-read -r -p "Do you want to update to $LAT_VER now?" input_update
+read -r -p "Do you want to update now?" input_update
 if [[ "${input_update,,}" == "y" || "${input_update,,}" == "yes" ]]
 then echo ""
   if [[ -f $DLscript ]]
   then rm -f $DLscript
   fi
-  if wget "https://github.com/TROUBLESOM0/RPi-Scripts/releases/latest/download/$DLscript"
+  if wget -O "$DLscript" "https://raw.githubusercontent.com/TROUBLESOM0/RPi-Scripts/refs/heads/Scripts/Scripts_Install.sh"
   then bash $DLscript
   else echo "ERROR DOWNLOADING"
   fi
@@ -84,38 +84,6 @@ Remove_Links () {
 echo "Starting removal of links in /bin"
 
 echo "===================================="
-#echo "Searching for install-[]-lists.sh..."
-# array if more than 1 file
-#file_array=()
-#while IFS= read -r -d $'\0' file
-#do
-#file_array+=("$file")
-#done < <(find "$userHome/scripts" -maxdepth 1 -name "install-*-lists.sh" -print0)
-
-# check results
-#if [ ${#file_array[@]} -eq 0 ]
-#then echo -e "${Error}+++ERROR:${Off}No install-*-lists.sh file found."
-#exit 1
-#fi
-
-# single vs multiple files option
-#if [ ${#file_array[@]} -eq 1 ]
-#then IN_FILE="${file_array[0]}"
-#printf "Found: %s\n" "$(basename "$IN_FILE")"
-#else printf "Multiple versions found. Select one:\n"
-#PS3="Choice: "
-# Show only the filenames (basename) in the menu
-#select opt in "${file_array[@]}"
-#do
- #if [ -n "$opt" ]
- #then IN_FILE="$opt"
-  #break
-  #else
-  #printf "Invalid choice.\n"
-  #fi
-#done
-#fi
-
 echo "Using $IN_FILE"
 #echo "===================================="
 
