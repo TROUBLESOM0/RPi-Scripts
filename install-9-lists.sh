@@ -11,11 +11,12 @@
 # systemctlenabled,
 # temp,
 # usergrp,
+# recent,
 #
 #
 ### Scripts to Install ###
 # a-j  [NOTE: CAN'T USE "i"]
-# when adding more, must update /COPY scripts/ function
+# Don't need to change anything else here.
 a=activeservices.list
 b=allpackages.list
 c=allservices.list
@@ -25,6 +26,7 @@ f=matrix.sh
 g=systemctlenabled.list
 h=temp.sh
 j=usergrp.list
+k=recent.sh
 #
 # this is what you want to call it in /bin/
 a1=activeservices
@@ -36,6 +38,7 @@ f1=matrix
 g1=systemctlenabled
 h1=temp
 j1=usergrp
+k1=recent
 #############################################
 ### sets sleep functions ###
 s () { sleep .5; }
