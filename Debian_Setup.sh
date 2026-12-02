@@ -198,7 +198,7 @@ echo "Detected: $cpu_arch, $pkg_arch packages, ${bits}-bit, ${mem_mb} MB RAM"
   docker_issue=1
   fi
 
-  # A device with 1 GB of RAM reports a little less than 1048576 kB in MemTotal
+  # A device with 1 GB of RAM or less
   if (( mem_kb <= 1048576 ))
   then echo -e "\n${Error}WARNING: Only ${mem_mb} MB of RAM (1 GB or less).${Off}"
   echo "Docker will run, but resource-intensive containers (databases, Java apps, etc.) may be slow,"
@@ -288,8 +288,9 @@ docker_method="official"
 
   # ---- Docker Compose ----
   if ! command -v docker >/dev/null 2>&1
-  then echo -e "\n${Error}ERROR${Off} Docker was not installed."
+  then echo -e "\n${Error}ERROR: Docker was not installed. ${Off}"
   echo "Supported platforms: https://download.docker.com/linux/"
+  return 1
   elif docker compose version >/dev/null 2>&1
   then echo "Docker Compose plugin installed: $(docker compose version)"
   else echo "Installing Docker Compose from apt"
@@ -302,9 +303,9 @@ docker_method="official"
     if docker compose version >/dev/null 2>&1
     then echo "Docker Compose installed: $(docker compose version)"
     elif docker-compose version >/dev/null 2>&1
-    then echo "Docker Compose installed: $(docker-compose version)"
+    then echo "Docker-Compose installed: $(docker-compose version)"
     echo "On this system use the command 'docker-compose' (with a hyphen)."
-    else echo -e "\n${Error}ERROR${Off} Docker Compose could not be installed."
+    else echo -e "\n${Error}ERROR: Docker Compose could not be installed. ${Off}"
     echo "Supported platforms: https://download.docker.com/linux/"
     fi
     
@@ -317,6 +318,7 @@ usermod -aG docker $dockGroup_input
   if [[ -d $docksc ]]
   then echo ""
   echo "Storing docker compose files in $docksc"
+  chown -R "$dockGroup_input":"$dockGroup_input" $docksc
   else echo ""
   mkdir $docksc
   echo "Storing docker compose files in $docksc"
@@ -414,6 +416,7 @@ echo "***************************************************"
   
   echo "public key added to .ssh folder for user: $key_User"
   chmod 600 /home/$key_User/.ssh/authorized_keys
+  chmod 700 /home/$key_User/.ssh
   chown -R $key_User:$key_User /home/$key_User/.ssh
   echo "permissions set"
   echo "You need to move '$HOSTNAME.pem or $pub.pem' off of server---"
@@ -458,8 +461,19 @@ read -p "Do you want to change hostname of server? [y/n]" host_input
 host_input="${host_input,,}"
 if [[ "$host_input" == "y" || "$host_input" == "yes" ]]
 then read -p "Enter new hostname:" NewHost
+
+  if [[ ! "$NewHost" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]]
+  then echo "Invalid hostname. Use letters, numbers and hyphens only (not at the start or end), max 63 characters."
+  return 1
+  fi
+
 hostnamectl set-hostname "$NewHost"
-sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$NewHost/" /etc/hosts
+
+  if grep -q '^127\.0\.1\.1' /etc/hosts  # Check for 127.0.1.1
+  then sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$NewHost/" /etc/hosts
+  else printf '127.0.1.1\t%s\n' "$NewHost" >> /etc/hosts  # Add 127.0.1.1 if missing
+  fi
+  
 HOSTNAME=$(hostname)
 echo "Hostname set to - $HOSTNAME"
 else
@@ -594,7 +608,7 @@ echo "Must enter [Y/n]"
 esac
 done
 
-# Prevent running insed scripts folder
+# Prevent running inside scripts folder
 blocked_dir=$(realpath -m "$userHome/scripts")
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 for check_dir in "$(pwd -P)" "$script_dir"
