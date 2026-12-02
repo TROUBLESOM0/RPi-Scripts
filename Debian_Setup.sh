@@ -18,6 +18,7 @@ Off='\033[0m'
 userHome=$(eval echo "~$SUDO_USER")
 docksc="$userHome/docker_sc"
 sshkey_generated=0
+os_version=""
 RPI_SCRIPTS_URL="https://raw.githubusercontent.com/TROUBLESOM0/RPi-Scripts/refs/heads/Scripts/Scripts_Install.sh"
 PWRBUTTON_FILE="/etc/modules-load.d/usb-gadget.conf"
 PWRBUTTON_MOTD="/etc/update_motd.d/20-rpi-usb-gadget"
@@ -68,12 +69,16 @@ fi
 ###   ASK_USB_NET  ###
 ######################
 ask_USB_NET () {
-
-read -p "Do you want to run 'apt install rpi-usb-gadget' : " pwr_input
+if [[ "$os_version" == "trixie" ]]
+then echo "This ($os_version) version requires 'rpi-usb-gadget' to be installed for USB -> Ethernet."
+echo "*** If enabled, It will no longer function as a usb host port!!! ***"
+read -p "Do you want to enable 'apt install rpi-usb-gadget' : " pwr_input
 pwr_input="${pwr_input,,}"
-if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
-then apt install rpi-usb-gadget -y
-else return 0
+  if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
+  then apt install rpi-usb-gadget -y
+  else return 0
+  fi
+else "(still need setup for other than trixie on usb tethering)"
 fi
 }
 #
