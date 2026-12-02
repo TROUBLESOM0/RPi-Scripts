@@ -18,6 +18,8 @@ userHome=$(eval echo "~$SUDO_USER")
 docksc="$userHome/docker_sc"
 sshkey_generated=0
 RPI_SCRIPTS_URL="https://raw.githubusercontent.com/TROUBLESOM0/RPi-Scripts/refs/heads/Scripts/Scripts_Install.sh"
+PWRBUTTON_FILE="/etc/modules-load.d/usb-gadget.conf"
+PWRBUTTON_MOTD="/etc/update_motd.d/20-rpi-usb-gadget"
 ############################
 #      Initial Checks      #
 ############################
@@ -69,7 +71,22 @@ echo "If this device is a raspberry pi that has a physical button installed,"
 read -p "Do you want to configure PowerKey Off? [y/n]" pwr_input
 pwr_input="${pwr_input,,}"
 if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
-then systemd-analyze cat-config systemd/logind.conf | grep -P '(?<!\S)HandlePowerKey=poweroff(?!\S)' >/dev/null || echo "false"
+then :
+else return 0
+fi
+
+if [[ -f "/etc/systemd/logind.conf" && -f $PWRBUTTON_FILE || -f $PWRBUTTON_MOTD ]]
+then echo "Verified config file exists for power-button."
+else echo "Unable to determine power gadget is installed."
+read -p "Do you want to run 'apt install rpi-usb-gadget' : " pwr_input
+pwr_input="${pwr_input,,}"
+
+  if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
+  then apt install rpi-usb-gadget
+  else return 0
+  fi
+  
+systemd-analyze cat-config systemd/logind.conf | grep -P '(?<!\S)HandlePowerKey=poweroff(?!\S)' >/dev/null || return 1
 printf '
 HandlePowerKey=poweroff
 PowerKeyIgnoreInhibited=yes
@@ -453,6 +470,34 @@ esac
 done
 }
 #
+##########################
+#      ask_Check_OS      #
+##########################
+ask_Check_OS () {
+if [[ -f /etc/os-release ]]
+then :
+else
+echo "++Unable to get OS Version from os-release++"
+echo -e "++Will continue but may have compatibility issues++\n"
+fi
+
+os_version=$(cat /etc/os-release | grep VERSION_CODENAME | cut -d '=' -f2)
+
+if [[ $os_version = "buster" ]]
+then echo -e "OS Version: Buster (compatible)\n"
+elif [[ $os_version = "bullseye" ]]
+then echo -e "OS Version: Bullseye (compatible)\n"
+elif [[ $os_version = "bookworm" ]]
+then echo -e "OS Version: Bookworm (compatible)\n"
+elif [[ $os_version = "trixie" ]]
+then echo -e "OS Version: Trixie (compatible)\n"
+elif [[ $os_version = "" ]]
+then echo "OS Version (not-found): $os_version (non-compatible)"
+echo -e "Will continue installation, but may be issues\n"
+else echo -e "OS Version: $os_version may not be compatible, but will continue installation\n"
+fi
+}
+#
 #####################
 ###   ASK_START   ###
 #####################
@@ -493,6 +538,7 @@ echo ""
 echo "You should receive queries for every task"
 echo ""
 ask_Start
+ask_Check_OS
 ask_User
 ask_Passwordless
 ask_DelUser
