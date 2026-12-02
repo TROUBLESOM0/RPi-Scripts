@@ -81,7 +81,7 @@ echo
 #############################################
 ###              delay dots               ###
 function dot_delay() {
-for (( i=0; i < 25; ++i ))
+for (( i=0; i < 10; ++i ))
 do printf "."
   sleep .1
 done
