@@ -131,11 +131,10 @@ fi
     
 if grep -qE '^[[:space:]]*dtoverlay=dwc2([,[:space:]]|$)' $_bcfg
 then echo "Already added."
+return 0
 else [[ -n "$(tail -c1 $_bcfg)" ]] && echo >> $_bcfg  #goto lastline
 echo "dtoverlay=dwc2" >> $_bcfg
 echo "$_bcfg updated"
-else echo "Already added."
-return 0
 fi
       
 #updating /boot/cmdline.txt
