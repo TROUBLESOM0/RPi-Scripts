@@ -75,7 +75,7 @@ fi
 ######################
 ask_USB_NET () {
 
-if [[ "$os_version" == "trixie" ]]
+if [[ "$os_version" == "trixie(test)" ]]
 then echo "This ($os_version) version requires 'rpi-usb-gadget' to be installed for USB -> Ethernet."
 echo "*** If enabled, It will no longer function as a usb host port!!! ***"
 read -p "Do you want to enable 'apt install rpi-usb-gadget' : " pwr_input
@@ -86,7 +86,7 @@ pwr_input="${pwr_input,,}"
   else return 0
   fi
   
-elif [[ "$os_version" == "buster" ]]
+elif [[ "$os_version" == * ]]
 then
 read -p "Do you want to enable 'USB -> Ethernet' : " pwr_input
 pwr_input="${pwr_input,,}"
