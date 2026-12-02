@@ -22,9 +22,11 @@ os_version=""
 RPI_SCRIPTS_URL="https://raw.githubusercontent.com/TROUBLESOM0/RPi-Scripts/refs/heads/Scripts/Scripts_Install.sh"
 PWRBUTTON_FILE="/etc/modules-load.d/usb-gadget.conf"
 PWRBUTTON_MOTD="/etc/update_motd.d/20-rpi-usb-gadget"
-_bcmd="/boot/firmware/cmdline.txt"
+_bcmd="/boot/cmdline.txt"
+new_bcmd="/boot/firmware/cmdline.txt"
 _bcmdbk="$_userHome/cmdline.txt.bk"
-_bcfg="/boot/firmware/config.txt"
+_bcfg="/boot/config.txt"
+new_bcfg="/boot/firmware/config.txt"
 _bcfgbk="$userHome/config.txt.bk"
 lastconfLine=$(tail -n 1 "$_bcfg")
 ############################
@@ -76,68 +78,87 @@ fi
 ask_USB_NET () {
 
 if [[ "$os_version" == "trixie(test)" ]]
-then echo "This ($os_version) version requires 'rpi-usb-gadget' to be installed for USB -> Ethernet."
-echo "*** If enabled, It will no longer function as a usb host port!!! ***"
-read -p "Do you want to enable 'apt install rpi-usb-gadget' : " pwr_input
-pwr_input="${pwr_input,,}"
+then usb_gadget="new"
+elif [[ "$os_version" == "buster" || "$os_version" == "bullseye" ]]
+then usb_gadget="original"
+elif [[ "$os_version" == "bookworm" ]]
+then usb_gadget="firmware"
+else echo "Unable to determine version compatible with USB-RNDIS"
+return 0
+fi
 
-  if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
-  then apt install rpi-usb-gadget -y
-  else return 0
-  fi
-  
-elif [[ "$os_version" == * ]]
-then
+case $usb_gadget in
+  new)
+    echo "This ($os_version) version requires 'rpi-usb-gadget' to be installed for USB -> Ethernet."
+    echo "*** If enabled, It will no longer function as a usb host port!!! ***"
+    read -p "Do you want to enable 'apt install rpi-usb-gadget' : " pwr_input
+    pwr_input="${pwr_input,,}"
+    if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
+    then echo "Installing rpi-usb-gadget"
+    apt install rpi-usb-gadget -y
+    return 0
+    else echo "Canceled rpi-usb-gadget install"
+    return 0
+    fi
+    ;;
+  original)
+    _bcmd="/boot/cmdline.txt"
+    _bcfg="/boot/config.txt"
+    ;;
+  firmware)
+    _bcmd="/boot/firmware/cmdline.txt"
+    _bcfg="/boot/firmware/config.txt"
+    ;;
+  "" | "null" | *)
+    echo "empty/unreadable/incompatible/malformed value for os_version"
+    return 1
+    ;;    
+esac
+
 read -p "Do you want to enable 'USB -> Ethernet' : " pwr_input
 pwr_input="${pwr_input,,}"
+if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
+then :
+else return 0
+fi
 
-  if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
-  then
-  echo -e "\n Appending dtoverlay=dwc2 to end of $_bcfg"
-  
-    if [[ -f $_bcfg ]]
-    then cp $_bcfg $_bcfgbk
+#updating /boot/config.txt
+echo -e "\n Appending dtoverlay=dwc2 to end of $_bcfg"
+if [[ -f $_bcfg ]]
+then cp $_bcfg $_bcfgbk
+else echo "$_bcfg doesn't exist. No change"
+return 1
+fi
     
-      if [[ "$lastconfLine" != "dtoverlay=dwc2" ]]
-      then
-      echo -n "dtoverlay=dwc2" >> $_bcfg
-      echo "$_bcfg updated"
-      else echo "Already added."
-      fi
+if [[ "$lastconfLine" != "dtoverlay=dwc2" ]]
+then echo -n "dtoverlay=dwc2" >> $_bcfg
+echo "$_bcfg updated"
+else echo "Already added."
+return 0
+fi
       
-    else echo "$_bcfg doesn't exist. No change"
-    return
-    fi
+#updating /boot/cmdline.txt
+echo -e "\n Adding 'modules-load=dwc2,g_ether' after 'rootwait' in $_bcmd"
+if [[ -f $_bcmd ]]
+then cp $_bcmd $_bcmdbk
+else echo "$_bcmd doesn't exist. No change"
+return 1
+fi
 
-    #updating /boot/cmdline.txt
-    echo -e "\n Adding 'modules-load=dwc2,g_ether' after 'rootwait' in $_bcmd"
-  
-      if [[ -f $_bcmd ]]
-      then cp $_bcmd $_bcmdbk
-      
-        if ! grep -q '\brootwait\b' $_bcmd
-        then echo "${Error}+++Error: 'rootwait' missing in $_bcmd. No change${Off}"
-        else
-        
-          if ! grep -q 'modules-load=dwc2,g_ether' $_bcmd
-          then
-          sed -i 's/\brootwait\b/& modules-load=dwc2,g_ether/' $_bcmd
-          echo "New $_bcmd:"
-          cat $_bcmd
-          echo ""
-          echo "$_bcmd updated"
-          else echo -e "Already added."
-          fi
-          
-        fi
-        
-      else echo "$_bcmd doesn't exist. No change"
-      return
-      fi
-    
-  else :
-  fi
-  
+if ! grep -q '\brootwait\b' $_bcmd
+then echo "${Error}Error: 'rootwait' missing in $_bcmd. No change${Off}"
+return 1
+else
+fi
+
+if ! grep -q 'modules-load=dwc2,g_ether' $_bcmd
+then
+sed -i 's/\brootwait\b/& modules-load=dwc2,g_ether/' $_bcmd
+echo "New $_bcmd:"
+cat $_bcmd
+echo ""
+echo "$_bcmd updated"
+else echo "Already added."
 fi
 }
 #
