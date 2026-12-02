@@ -555,28 +555,18 @@ fi
 ask_User () {
 echo "Current Users:"
 ls /home
-while true
-do
 read -r -p "Do you want to create a new user? [Y/n]" ask_user_input
-case $ask_user_input in
-[yY][eE][sS]|[yY])
-read -p "Enter new user name:" NewUser
+ask_user_input="${ask_user_input,,}"
+if [[ "$ask_user_input" == "y" || "$ask_user_input" == "yes" ]]
+then read -p "Enter new user name:" NewUser
 echo "Adding $NewUser"
 adduser $NewUser
 echo -e "\nGiving sudo permissions to $NewUser"
 usermod -aG sudo $NewUser
 echo "List of current users"
 ls /home
-;;
-[nN][oO]|[nN])
-echo "No user created"
-break
-;;
-*)
-echo "Must enter [Y/n]"
-;;
-esac
-done
+else echo "No user created"
+fi
 }
 #
 ##########################
