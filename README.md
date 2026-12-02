@@ -1,11 +1,11 @@
 
-Scripts_Install:
-```
-wget "https://raw.githubusercontent.com/TROUBLESOM0/RPi-Scripts/refs/heads/Scripts/Scripts_Install.sh"
-```
 Debian_Setup:
 ```
 wget "https://raw.githubusercontent.com/TROUBLESOM0/RPi-Scripts/refs/heads/Scripts/Debian_Setup.sh"
+```
+Scripts_Install:
+```
+wget "https://raw.githubusercontent.com/TROUBLESOM0/RPi-Scripts/refs/heads/Scripts/Scripts_Install.sh"
 ```
 #
 
