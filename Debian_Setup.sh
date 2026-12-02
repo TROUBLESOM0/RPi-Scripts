@@ -1,6 +1,7 @@
 #!/bin/bash
 #
 #   Interactive setup script for Debian systems (specifically Raspberry Pi).
+#   *** WILL NOT RUN FROM /scripts FOLDER ***
 #   - Create Users 
 #   - Give sudo access
 #   - Update the hostname
@@ -28,7 +29,7 @@ if [[ $( whoami ) != "root" ]]
 then echo -e "${Error}ERROR:  Must be run with sudo. ${Off}"
 exit 1
 fi
-# Chech user is NOT root or empty
+# Check user is NOT root or empty
 if [[ "$userHome" == "/root" || -z "${SUDO_USER:-}" || "${SUDO_USER}" == "root" ]]
 then echo -e "${Error}ERROR:  Must be run as a user other than root. ${Off}"
 exit 1
@@ -63,6 +64,19 @@ fi
 
 }
 #
+######################
+###   ASK_USB_NET  ###
+######################
+ask_USB_NET () {
+
+read -p "Do you want to run 'apt install rpi-usb-gadget' : " pwr_input
+pwr_input="${pwr_input,,}"
+if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
+then apt install rpi-usb-gadget -y
+else return 0
+fi
+}
+#
 ###########################
 ###   ASK_POWERBUTTON   ###
 ###########################
@@ -75,18 +89,13 @@ then :
 else return 0
 fi
 
-if [[ -f "/etc/systemd/logind.conf" && -f $PWRBUTTON_FILE || -f $PWRBUTTON_MOTD ]]
+if [[ -f "/etc/systemd/logind.conf" ]]
 then echo "  Verified config file exists for power-button."
-else echo "  Unable to determine power gadget is installed."
-read -p "Do you want to run 'apt install rpi-usb-gadget' : " pwr_input
-pwr_input="${pwr_input,,}"
-  if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
-  then apt install rpi-usb-gadget -y
-  else return 0
-  fi
+else echo "  Unable to determine /etc/systemd/logind.conf exists."
+return 0
 fi
 
-if systemd-analyze cat-config systemd/logind.conf | grep -P '(?<!\S)HandlePowerKey=poweroff(?!\S)' >/dev/null
+if ! systemd-analyze cat-config systemd/logind.conf | grep -P '(?<!\S)HandlePowerKey=poweroff(?!\S)' >/dev/null
 then
 printf '
 HandlePowerKey=poweroff
@@ -520,6 +529,17 @@ echo "Must enter [Y/n]"
 ;;
 esac
 done
+
+# Prevent running insed scripts folder
+blocked_dir=$(realpath -m "$userHome/scripts")
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+for check_dir in "$(pwd -P)" "$script_dir"
+do
+  if [[ "$check_dir" == "$blocked_dir" || "$check_dir" == "$blocked_dir"/* ]]
+  then echo -e "${Error}ERROR:  Do not run this script from inside $blocked_dir (found: $check_dir). Move it elsewhere and run it again. ${Off}"
+  exit 1
+  fi
+done
 }
 #
 #############################################
@@ -548,6 +568,7 @@ ask_sshd
 ask_RPI_Scripts
 ask_docker
 ask_PowerButton
+ask_USB_NET
 ask_END
 echo "Setup Complete."
 
