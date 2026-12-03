@@ -72,6 +72,51 @@ fi
 
 }
 #
+###########################
+###   ASK_POWERBUTTON   ###
+###########################
+ask_PowerButton () {
+echo "If this device is a raspberry pi that has a physical button installed,"
+read -p "Do you want to configure PowerKey Off? [y/n]" pwr_input
+pwr_input="${pwr_input,,}"
+if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
+then :
+else return 0
+fi
+
+config_file="/boot/firmware/config.txt"
+[[ -f "$config_file" ]] || config_file="/boot/config.txt"
+if [[ -f $config_file ]]
+then echo "  Checking config.txt"
+  if ! grep -Eq '^[[:space:]]*dtoverlay=gpio-shutdown([[:space:],#]|$)' "$config_file"
+  then cat <<'EOF' >> "$config_file"
+
+# Enable Power Button between pins 5 | 6
+dtoverlay=gpio-shutdown
+EOF
+  fi
+else
+  echo "Config file not found: $config_file"
+fi
+
+if [[ -f "/etc/systemd/logind.conf" ]]
+then echo "  Verified config file exists for power-button."
+else echo "  Unable to determine /etc/systemd/logind.conf exists."
+return 0
+fi
+
+if ! systemd-analyze cat-config systemd/logind.conf | grep -P '(?<!\S)HandlePowerKey=poweroff(?!\S)' >/dev/null
+then
+printf '
+HandlePowerKey=poweroff
+PowerKeyIgnoreInhibited=yes
+' >> /etc/systemd/logind.conf
+echo -e "  Power key configured.\n"
+else systemd-analyze cat-config systemd/logind.conf | grep -P '(?<!\S)HandlePowerKey=poweroff(?!\S)'
+echo -e "  Power key already configured.\n"
+fi
+}
+#
 ######################
 ###   ASK_USB_NET  ###
 ######################
@@ -174,52 +219,6 @@ cat $_bcmd
 echo ""
 echo "$_bcmd updated"
 fi
-}
-#
-###########################
-###   ASK_POWERBUTTON   ###
-###########################
-ask_PowerButton () {
-echo "If this device is a raspberry pi that has a physical button installed,"
-read -p "Do you want to configure PowerKey Off? [y/n]" pwr_input
-pwr_input="${pwr_input,,}"
-if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
-then :
-else return 0
-fi
-
-if [[ -f "/etc/systemd/logind.conf" ]]
-then echo "  Verified config file exists for power-button."
-else echo "  Unable to determine /etc/systemd/logind.conf exists."
-return 0
-fi
-
-if ! systemd-analyze cat-config systemd/logind.conf | grep -P '(?<!\S)HandlePowerKey=poweroff(?!\S)' >/dev/null
-then
-printf '
-HandlePowerKey=poweroff
-PowerKeyIgnoreInhibited=yes
-' >> /etc/systemd/logind.conf
-echo -e "  Power key configured.\n"
-else systemd-analyze cat-config systemd/logind.conf | grep -P '(?<!\S)HandlePowerKey=poweroff(?!\S)'
-echo -e "  Power key already configured.\n"
-fi
-
-config_file="/boot/firmware/config.txt"
-[[ -f "$config_file" ]] || config_file="/boot/config.txt"
-if [[ -f $config_file ]]
-then echo "  Checking config.txt"
-  if ! grep -Eq '^[[:space:]]*dtoverlay=gpio-shutdown([[:space:],#]|$)' "$config_file"
-  then cat <<'EOF' >> "$config_file"
-
-# Enable Power Button between pins 5 | 6
-dtoverlay=gpio-shutdown
-EOF
-  fi
-else
-  echo "Config file not found: $config_file"
-fi
-
 }
 #
 #######################
@@ -387,8 +386,12 @@ ask_RPI_Scripts () {
 echo ""
 read -r -p "Do you want to install some basic scripts in $SUDO_USER home folder?" scripts_input
 if [[ ${scripts_input,,} == "y" || ${scripts_input,,} == "yes" ]]
-then wget -O Scripts_Install.sh "$RPI_SCRIPTS_URL"
-bash Scripts_Install.sh
+then 
+  if wget -O Scripts_Install.sh "$RPI_SCRIPTS_URL"
+  then bash Scripts_Install.sh
+  else echo -e "${Error}ERROR:  Download failed. Scripts not installed. ${Off}"
+  rm -f Scripts_Install.sh
+  fi
 else return 0
 fi
 }
@@ -688,8 +691,8 @@ ask_Host
 ask_sshd
 ask_RPI_Scripts
 ask_docker
-ask_PowerButton
 ask_USB_NET
+ask_PowerButton
 ask_END
 echo "Setup Complete."
 
