@@ -33,12 +33,13 @@ ask_Update () {
 read -r -p "Do you want to update now?" input_update
 if [[ "${input_update,,}" == "y" || "${input_update,,}" == "yes" ]]
 then echo ""
+  cd $userHome  # The current pwd (scripts folder) may not exist anymore
   if [[ -f $DLscript ]]
   then rm -f $DLscript
   fi
   if wget -O "$DLscript" "https://raw.githubusercontent.com/TROUBLESOM0/RPi-Scripts/refs/heads/Scripts/Scripts_Install.sh"
   then bash $DLscript
-  else echo "ERROR DOWNLOADING"
+  else echo "ERROR DOWNLOADING from uninstall-scripts_list"
   fi
 else :
 fi
