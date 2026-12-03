@@ -76,7 +76,7 @@ fi
 ###   ASK_POWERBUTTON   ###
 ###########################
 ask_PowerButton () {
-echo "If this device is a raspberry pi that has a physical button installed,"
+echo -e "\nIf this device is a raspberry pi that has a physical button installed,"
 read -p "Do you want to configure PowerKey Off? [y/n]" pwr_input
 pwr_input="${pwr_input,,}"
 if [[ "$pwr_input" == "y" || "$pwr_input" == "yes" ]]
@@ -121,6 +121,7 @@ fi
 ###   ASK_USB_NET  ###
 ######################
 ask_USB_NET () {
+echo ""
 local CFG=0
 local CMD=0
 
@@ -130,7 +131,7 @@ elif [[ "$os_version" == "buster" || "$os_version" == "bullseye" ]]
 then usb_gadget="original"
 elif [[ "$os_version" == "bookworm" ]]
 then usb_gadget="firmware"
-else echo "Unable to determine version compatible with USB-RNDIS"
+else echo "Skipping USB-RNDIS: Unable to determine version compatible with USB-RNDIS"
 return 0
 fi
 
@@ -225,6 +226,7 @@ fi
 ###   ASK_DOCKER    ###
 #######################
 ask_docker () {
+echo ""
 read -p "Do you want to install docker? [y/n]" dock_input
 #convert to lowercase
 dock_input="${dock_input,,}"
@@ -400,6 +402,7 @@ fi
 ###   ASK_SSHD    ###
 #####################
 ask_sshd () {
+echo ""
 read -p "Do you want to create a new ssh key? [y/n]" key_input
 #convert to lowercase
 key_input="${key_input,,}"
@@ -510,7 +513,7 @@ fi
 ###   ASK_HOST    ###
 #####################
 ask_Host () {
-echo "Current hostname: $HOSTNAME"
+echo -e "\nCurrent hostname: $HOSTNAME"
 read -p "Do you want to change hostname of server? [y/n]" host_input
 #convert to lowercase
 host_input="${host_input,,}"
@@ -540,7 +543,7 @@ fi
 ###   ASK_DELUSER    ###
 ########################
 ask_DelUser () {
-echo "List of current users"
+echo -e "\nList of current users"
 ls /home
 read -p "Do you want to remove a user? [y/n]" DelUser_input
 #convert to lowercase
@@ -559,6 +562,7 @@ fi
 ###   ASK_PASSWORDLESS    ###
 #############################
 ask_Passwordless () {
+echo ""
 read -p "Do you want to Add Passwordless Access to a user account? [y/n]" pwdless_input
 #convert to lowercase
 pwdless_input="${pwdless_input,,}"
