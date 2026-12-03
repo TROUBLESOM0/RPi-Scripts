@@ -23,8 +23,8 @@ then rm /etc/update-motd.d/90-script
 else echo "90-script not found in /etc/update-motd.d"
 fi
 if [[ -f /etc/update-motd.d/90-script ]]
-then echo "90-script removed"
-else echo "90-script failed to remove from /etc/update-motd.d"
+then echo "90-script failed to remove from /etc/update-motd.d"
+else echo "90-script removed"
 fi
 }
 #
@@ -72,7 +72,10 @@ read -p "Do you want to remove a user? [y/n]" DelUser_input
 DelUser_input="${DelUser_input,,}"
 if [[ "$DelUser_input" == "y" || "$DelUser_input" == "yes" ]]
 then read -p "Name of user to remove:" DelUser
-deluser --remove-home $DelUser
+  if [[ "$DelUser" == "root" || "$DelUser" == "$SUDO_USER" ]]
+  then echo "Can Not remove $DelUser (root or the user running this script)"
+  else deluser --remove-home $DelUser
+  fi
 else :
 fi
 }
@@ -98,7 +101,13 @@ fi
 ## UNINSTALL_DOCKER ##
 ######################
 uninstall_Docker () {
-echo -e "\n\nUninstalling docker..."
+read -p "Do you want to remove docker? [y/n]" Docker_input
+#convert to lowercase
+Docker_input="${Docker_input,,}"
+if [[ "$Docker_input" == "y" || "$Docker_input" == "yes" ]]
+then echo -e "\n\nUninstalling docker..."
+else return 0
+fi
 #echo "Trying something ..."
 
 sudo rm /etc/apt/sources.list.d/docker.list
@@ -132,6 +141,7 @@ echo "Must enter [Y/n]"
 ;;
 esac
 done
+}
 #
 ############################
 #      Initial Checks      #
