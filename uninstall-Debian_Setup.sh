@@ -5,10 +5,37 @@
 #################
 userHome=$(eval echo "~$SUDO_USER")
 docksc="$userHome/docker_sc"
+scriptsFile=""$userHome/scripts/uninstall-scripts_list.sh""
 #
-############
-## RM_MOTD##
-############
+################
+## RM_SCRIPTS ##
+################
+rm_Scripts () {
+echo ""
+read -r -p "Remove Custom Scripts ($scriptsFile)? [y/N]" key_input
+#convert to lowercase
+key_input="${key_input,,}"
+if [[ "$key_input" == "y" || "$key_input" == "yes" ]]
+then :
+else return 0
+fi
+
+if [[ ! -d "$userHome/scripts" ]]
+then echo "scripts directory doesn't exist"
+return 1
+fi
+
+if [[ ! -f "$scriptsFile" ]]
+then echo "$scriptsFile doesn't exist"
+return 1
+fi
+
+bash "$scriptsFile"
+}
+#
+#############
+## RM_MOTD ##
+#############
 rm_MOTD () {
 echo ""
 read -r -p "Remove MOTD (90-script)? [y/N]" key_input
@@ -28,9 +55,9 @@ else echo "90-script removed"
 fi
 }
 #
-######################
-## UNINSTALL_SSH-KEY##
-######################
+#######################
+## UNINSTALL_SSH-KEY ##
+#######################
 uninstall_SSH-KEY () {
 echo -e "\n\n***** This next portion will remove ssh keys. (authorized_keys file in /.ssh ******"
 echo "You will need to update '/etc/ssh/sshd_config'!! "
@@ -67,7 +94,7 @@ fi
 ask_DelUser () {
 echo -e "\n\nList of current users"
 ls /home
-read -p "Do you want to remove a user? [y/n]" DelUser_input
+read -p "Do you want to remove a user? [y/N]" DelUser_input
 #convert to lowercase
 DelUser_input="${DelUser_input,,}"
 if [[ "$DelUser_input" == "y" || "$DelUser_input" == "yes" ]]
@@ -85,7 +112,7 @@ fi
 #####################
 ask_Host () {
 echo -e "\n\nCurrent hostname: $HOSTNAME"
-read -p "Do you want to change hostname of server? [y/n]" host_input
+read -p "Do you want to change hostname of server? [y/N]" host_input
 #convert to lowercase
 host_input="${host_input,,}"
 if [[ "$host_input" == "y" || "$host_input" == "yes" ]]
@@ -101,7 +128,7 @@ fi
 ## UNINSTALL_DOCKER ##
 ######################
 uninstall_Docker () {
-read -p "Do you want to remove docker? [y/n]" Docker_input
+read -p "Do you want to remove docker? [y/N]" Docker_input
 #convert to lowercase
 Docker_input="${Docker_input,,}"
 if [[ "$Docker_input" == "y" || "$Docker_input" == "yes" ]]
@@ -175,6 +202,7 @@ echo "2. Change the hostname."
 echo "3. Delete a user."
 echo "4. Delete ssh-keys (**** External Work Required ****)."
 echo "5. Delete custom MOTD (90-script)"
+echo "6. Delete custom RPI-Scripts."
 echo ""
 echo "You should receive queries for every task"
 echo ""
@@ -185,4 +213,5 @@ ask_Host
 ask_DelUser
 uninstall_SSH-KEY
 rm_MOTD
+rm_Scripts
 exit 0
