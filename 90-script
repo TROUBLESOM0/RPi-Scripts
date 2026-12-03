@@ -42,7 +42,7 @@ if [ -z "$conn" ]; then
     [ -n "$wired" ] && conn="Wired ($wired)"
 fi
 
-echo "Network: ${conn:-Disconnected}"
+#echo "Network: ${conn:-Disconnected}"
 
 #wifi=`iwgetid | cut -d "\"" -f 2`
 ip=`hostip`
@@ -67,7 +67,7 @@ echo -e "-${UPTIME}UPTIME${END}.....: ${uptime}"
 echo -e "-${RAM}RAM${END}........: ${mem} MB(free)"
 echo -e "-${DISK}DISK${END}.......: ${fr} GB(free)"
 echo -e "-------------------------------------"
-echo -e "Connected to ${WIFI}'$wifi'${END}"
+echo -e "Connected to ${WIFI}'$conn'${END}"
 #echo -e "${UNDERLINE_RED}With IP Address:${END}"
 echo "$ip"
 echo ""
