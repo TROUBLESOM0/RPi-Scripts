@@ -15,6 +15,7 @@
 # variables
 Error='\033[1;31m'
 Off='\033[0m'
+bkupDate=$(date "+%m-%d-%Y_%T")
 userHome=$(eval echo "~$SUDO_USER")
 docksc="$userHome/docker_sc"
 sshkey_generated=0
@@ -24,10 +25,10 @@ PWRBUTTON_FILE="/etc/modules-load.d/usb-gadget.conf"
 PWRBUTTON_MOTD="/etc/update_motd.d/20-rpi-usb-gadget"
 _bcmd="/boot/cmdline.txt"
 new_bcmd="/boot/firmware/cmdline.txt"
-_bcmdbk="$userHome/cmdline.txt.bk"
+_bcmdbk="$userHome/cmdline.txt.$bkupDate.bkup"
 _bcfg="/boot/config.txt"
 new_bcfg="/boot/firmware/config.txt"
-_bcfgbk="$userHome/config.txt.bk"
+_bcfgbk="$userHome/config.txt.$bkupDate.bkup"
 ############################
 #      Initial Checks      #
 ############################
@@ -62,7 +63,7 @@ echo "--- this is end of private key ---"
 echo "Once moved off of server, and tested working, you should delete it from this server"
 echo "permissions should be set to rw by owner"
 echo "***"
-echo "FOR SECURITY SETTINGS SEE SSHD_CONFIG IN /etc/sshd/"
+echo "FOR SECURITY SETTINGS SEE SSHD_CONFIG IN /etc/ssh/"
 echo "To list all ssh settings run ' sudo sshd -T ' "
 echo "See sshd_simple_conf.sh"
 echo "***"
@@ -346,6 +347,7 @@ docker_method="official"
   fi
 echo ""
 read -p "Enter user to attach docker group:" dockGroup_input
+id -u "$dockGroup_input" >/dev/null 2>&1 || { echo "User doesn't exist"; return 1; }
 usermod -aG docker $dockGroup_input
 
   # Creating docker folder
@@ -475,7 +477,7 @@ echo "***************************************************"
   echo "Once moved off of server, and tested working, you should delete it from this server"
   echo "permissions should be set to rw by owner"
   echo "***"
-  echo "FOR BEST SECURITY CHANGE SSHD_CONFIG IN /etc/sshd/"
+  echo "FOR BEST SECURITY CHANGE SSHD_CONFIG IN /etc/ssh/"
   echo "See sshd_simple_conf.sh"
   echo "***"
 
@@ -569,7 +571,7 @@ fi
 ask_User () {
 echo "Current Users:"
 ls /home
-read -r -p "Do you want to create a new user? [Y/n]" ask_user_input
+read -r -p "Do you want to create a new user? [y/N]" ask_user_input
 ask_user_input="${ask_user_input,,}"
 if [[ "$ask_user_input" == "y" || "$ask_user_input" == "yes" ]]
 then read -p "Enter new user name:" NewUser
@@ -655,8 +657,10 @@ echo "--- option to delete existing user"
 echo "--- option to add password-less access to sudo permissions"
 echo "2. Change the hostname."
 echo "3. Create ssh-keys (**** External Work Required ****)."
-echo "4. Update all packages."
-echo "5. Then, Install docker"
+echo "4. Download & Install custom scripts."
+echo "5. Install docker"
+echo "6. Configure the physical power button GPIO."
+echo "7. And Setup USB-RNDIS."
 echo ""
 echo "You should receive queries for every task"
 echo ""
