@@ -88,6 +88,37 @@ else echo "Failed to remove $userHome/.ssh/authorized_keys"
 fi
 }
 #
+############################
+###   RM_PASSWORDLESS    ###
+############################
+rm_Passwordless () {
+read -p "Do you want to remove sudo password access for a user? [y/N]" DelPWD_input
+#convert to lowercase
+DelPWD_input="${DelPWD_input,,}"
+if [[ "$DelPWD_input" == "y" || "$DelPWD_input" == "yes" ]]
+then read -p "Name of user to remove access:" DelUser
+sudoersfile="/etc/sudoers.d/010_${DelUser//./_}-nopasswd"  #replace "." in username with "_"
+
+  if [[ "$DelUser" == "root"
+  then echo "Can Not remove $DelUser (root)"
+  return 1
+  fi
+
+  if [[ -f $sudoersfile ]]
+  then echo "  Removing $sudoersfile"
+  rm -f $sudoersfile
+    if [[ -f $sudoersfile ]]
+    then echo "Unable to remove $sudoersfile"
+    else echo "  Access Removed for  $DelUser"
+    fi
+  else echo "ERROR: Couldn't find file for $DelUser ($sudoersfile)"
+  return 1
+  fi
+
+else :
+fi
+}
+#
 ########################
 ###   ASK_DELUSER    ###
 ########################
@@ -200,9 +231,10 @@ echo "1. Remove docker and the 'docker_sc' folder."
 echo "   - will also run 'autoremove'"
 echo "2. Change the hostname."
 echo "3. Delete a user."
-echo "4. Delete ssh-keys (**** External Work Required ****)."
-echo "5. Delete custom MOTD (90-script)"
-echo "6. Delete custom RPI-Scripts."
+echo "4. Remove passwordless sudo access"
+echo "5. Delete ssh-keys (**** External Work Required ****)."
+echo "6. Delete custom MOTD (90-script)"
+echo "7. Delete custom RPI-Scripts."
 echo ""
 echo "You should receive queries for every task"
 echo ""
@@ -211,6 +243,7 @@ ask_Start
 uninstall_Docker
 ask_Host
 ask_DelUser
+rm_Passwordless
 uninstall_SSH-KEY
 rm_MOTD
 rm_Scripts
