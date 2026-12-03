@@ -75,6 +75,8 @@ fi
 ###   ASK_USB_NET  ###
 ######################
 ask_USB_NET () {
+local CFG=0
+local CMD=0
 
 if [[ "$os_version" == "trixie(test)" ]]
 then usb_gadget="new"
@@ -130,7 +132,7 @@ fi
     
 if grep -qE '^[[:space:]]*dtoverlay=dwc2([,[:space:]]|$)' $_bcfg
 then echo "Already added in config.txt."
-local CFG=1
+CFG=1
 fi
       
 echo -e "\n Making backup of $_bcmd"
@@ -145,9 +147,9 @@ then echo -e "${Error}Error: 'rootwait' missing in $_bcmd. No change ${Off}"
 return 1
 fi
 
-if ! grep -q 'modules-load=dwc2,g_ether' $_bcmd
+if grep -q 'modules-load=dwc2,g_ether' $_bcmd
 then echo "Already added in cmdline.txt."
-local CMD=1
+CMD=1
 fi
 
 #updating /boot/config.txt
