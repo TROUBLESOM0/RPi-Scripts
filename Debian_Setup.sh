@@ -205,6 +205,21 @@ else systemd-analyze cat-config systemd/logind.conf | grep -P '(?<!\S)HandlePowe
 echo -e "  Power key already configured.\n"
 fi
 
+config_file="/boot/firmware/config.txt"
+[[ -f "$config_file" ]] || config_file="/boot/config.txt"
+if [[ -f $config_file ]]
+then echo "  Checking config.txt"
+  if ! grep -Eq '^[[:space:]]*dtoverlay=gpio-shutdown([[:space:],#]|$)' "$config_file"
+  then cat <<'EOF' >> "$config_file"
+
+# Enable Power Button between pins 5 | 6
+dtoverlay=gpio-shutdown
+EOF
+  fi
+else
+  echo "Config file not found: $config_file"
+fi
+
 }
 #
 #######################
@@ -372,7 +387,7 @@ ask_RPI_Scripts () {
 echo ""
 read -r -p "Do you want to install some basic scripts in $SUDO_USER home folder?" scripts_input
 if [[ ${scripts_input,,} == "y" || ${scripts_input,,} == "yes" ]]
-then wget "$RPI_SCRIPTS_URL"
+then wget -O Scripts_Install.sh "$RPI_SCRIPTS_URL"
 bash Scripts_Install.sh
 else return 0
 fi
