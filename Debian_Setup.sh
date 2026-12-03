@@ -121,8 +121,7 @@ then :
 else return 0
 fi
 
-#updating /boot/config.txt
-echo -e "\n Appending dtoverlay=dwc2 to end of $_bcfg"
+echo -e "\n Making backup of $_bcfg"
 if [[ -f $_bcfg ]]
 then cp $_bcfg $_bcfgbk
 else echo -e "${Error}Error:  $_bcfg doesn't exist. No change ${Off}"
@@ -130,15 +129,11 @@ return 1
 fi
     
 if grep -qE '^[[:space:]]*dtoverlay=dwc2([,[:space:]]|$)' $_bcfg
-then echo "Already added."
-return 0
-else [[ -n "$(tail -c1 $_bcfg)" ]] && echo >> $_bcfg  #goto lastline
-echo "dtoverlay=dwc2" >> $_bcfg
-echo "$_bcfg updated"
+then echo "Already added in config.txt."
+local CFG=1
 fi
       
-#updating /boot/cmdline.txt
-echo -e "\n Adding 'modules-load=dwc2,g_ether' after 'rootwait' in $_bcmd"
+echo -e "\n Making backup of $_bcmd"
 if [[ -f $_bcmd ]]
 then cp $_bcmd $_bcmdbk
 else echo "$_bcmd doesn't exist. No change"
@@ -151,13 +146,30 @@ return 1
 fi
 
 if ! grep -q 'modules-load=dwc2,g_ether' $_bcmd
-then
+then echo "Already added in cmdline.txt."
+local CMD=1
+fi
+
+#updating /boot/config.txt
+if [[ $CFG -eq 1 ]]
+then :
+else
+echo -e "\n Appending dtoverlay=dwc2 to end of $_bcfg"
+[[ -n "$(tail -c1 $_bcfg)" ]] && echo >> $_bcfg  #goto lastline
+echo "dtoverlay=dwc2" >> $_bcfg
+echo "$_bcfg updated"
+fi
+
+#updating /boot/cmdline.txt
+if [[ $CMD -eq 1 ]]
+then :
+else
+echo -e "\n Adding 'modules-load=dwc2,g_ether' after 'rootwait' in $_bcmd"
 sed -i 's/\brootwait\b/& modules-load=dwc2,g_ether/' $_bcmd
 echo "New $_bcmd:"
 cat $_bcmd
 echo ""
 echo "$_bcmd updated"
-else echo "Already added."
 fi
 }
 #
