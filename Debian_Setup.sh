@@ -15,7 +15,7 @@
 # variables
 Error='\033[1;31m'
 Off='\033[0m'
-bkupDate=$(date "+%m-%d-%Y_%T")
+bkupDate=$(date "+%m-%d-%Y_%H-%M")
 userHome=$(eval echo "~$SUDO_USER")
 docksc="$userHome/docker_sc"
 sshkey_generated=0
@@ -404,7 +404,7 @@ if [[ "$key_input" == "y" || "$key_input" == "yes" ]]
 then
 echo "What do you want to use for the name of private key?"
 echo "1) hostname = $HOSTNAME"
-pub=$(curl -s ifconfig.me)
+pub=$(curl -s -m 10 ifconfig.me)
 echo "2) ip address = $pub"
 read -p "Type (1) or (2) :" host_Type
 case $host_Type in
