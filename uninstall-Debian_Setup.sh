@@ -111,21 +111,60 @@ sudo rm -r /opt/containerd
 sudo rm -rf $docksc
 }
 #
+#####################
+###   ASK_START   ###
+#####################
+ask_Start () {
+while true
+do
+read -r -p "Start script to uninstall the Debian_Setup jobs? [Y/n]" ask_start_input
+case $ask_start_input in
+[yY][eE][sS]|[yY])
+echo "Starting script..."
+break
+;;
+[nN][oO]|[nN])
+echo "Cancelled"
+exit 0
+;;
+*)
+echo "Must enter [Y/n]"
+;;
+esac
+done
+#
 ############################
 #      Initial Checks      #
 ############################
-# Check script is running as root
+# Check script is running with sudo
 if [[ $( whoami ) != "root" ]]
-then echo -e "\n${Error}ERROR${Off} Must be run as sudo or root\n"
+then echo -e "${Error}ERROR:  Must be run with sudo. ${Off}"
 exit 1
-else :
+fi
+# Check user is NOT root or empty
+if [[ "$userHome" == "/root" || -z "${SUDO_USER:-}" || "${SUDO_USER}" == "root" ]]
+then echo -e "${Error}ERROR:  Must be run as a user other than root. ${Off}"
+exit 1
 fi
 #
 #############################################
 #              Begin Script                 #
 #############################################
+echo "This will:"
+echo "1. Remove docker and the 'docker_sc' folder."
+echo "   - will also run 'autoremove'"
+echo "2. Change the hostname."
+echo "3. Delete a user."
+echo "4. Delete ssh-keys (**** External Work Required ****)."
+echo "5. Delete custom MOTD (90-script)"
+echo ""
+echo "You should receive queries for every task"
+echo ""
+
+ask_Start
 uninstall_Docker
 ask_Host
 ask_DelUser
 uninstall_SSH-KEY
 rm_MOTD
+exit 0
