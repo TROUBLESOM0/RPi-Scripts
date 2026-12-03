@@ -109,7 +109,9 @@ then echo -e "\n\nUninstalling docker..."
 else return 0
 fi
 #echo "Trying something ..."
-
+pkgs=$(dpkg -l | awk '/^ii/ { sub(/:.*/,"",$2) } /^ii/ && $2 ~ /^(docker-ce|docker-ce-cli|containerd\.io|docker-buildx-plugin|docker-compose-plugin|docker-ce-rootless-extras|docker\.io|docker-compose|docker-compose-v2)$/ {print $2}')
+if [[ -z "$pkgs" ]]
+then
 sudo rm /etc/apt/sources.list.d/docker.list
 sudo rm /etc/apt/keyrings/docker*
 sudo apt remove docker-ce docker-ce-cli containerd.io docker-compose-plugin docker-ce-rootless-extras docker-buildx-plugin -y &>/dev/null
@@ -118,6 +120,12 @@ sudo apt autoremove -y
 sudo rm -r /etc/containerd
 sudo rm -r /opt/containerd
 sudo rm -rf $docksc
+else echo "Removing: ${pkgs//$'\n'/ }"
+  if ! apt remove -y $pkgs
+  then echo -e "${Error}ERROR: apt could not remove: $pkgs. Nothing else was changed. ${Off}"
+  return 1
+  fi
+fi
 }
 #
 #####################
