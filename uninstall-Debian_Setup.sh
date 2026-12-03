@@ -99,7 +99,7 @@ if [[ "$DelPWD_input" == "y" || "$DelPWD_input" == "yes" ]]
 then read -p "Name of user to remove access:" DelUser
 sudoersfile="/etc/sudoers.d/010_${DelUser//./_}-nopasswd"  #replace "." in username with "_"
 
-  if [[ "$DelUser" == "root"
+  if [[ "$DelUser" == "root" ]]
   then echo "Can Not remove $DelUser (root)"
   return 1
   fi
