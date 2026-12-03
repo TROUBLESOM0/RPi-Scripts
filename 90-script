@@ -16,7 +16,35 @@ ENDUNDERLINE='\e[24m'
 BOLDRED='\033[1;31m'
 ITALICS='\033[3m'
 
-wifi=`iwgetid | cut -d "\"" -f 2`
+conn=""
+
+for tool in nmcli iw iwgetid; do
+    if command -v "$tool" >/dev/null 2>&1; then
+        case "$tool" in
+            nmcli)
+                conn=$(nmcli -t -f NAME,TYPE connection show --active 2>/dev/null | awk -F: '$2 ~ /wireless|ethernet/ {print $1; exit}')
+                ;;
+            iw)
+                conn=$(iw dev 2>/dev/null | awk '/ssid/ {$1=""; sub(/^ /, ""); print; exit}')
+                ;;
+            iwgetid)
+                conn=`iwgetid | cut -d "\"" -f 2`
+                ;;
+        esac
+        # Stop checking once a valid connection name is found
+        [ -n "$conn" ] && break
+    fi
+done
+
+# Optional fallback if on wired Ethernet without nmcli
+if [ -z "$conn" ]; then
+    wired=$(ip -o link show up 2>/dev/null | awk -F': ' '$2 !~ /^(lo|wl|vir|docker|veth|br)/ {print $2; exit}')
+    [ -n "$wired" ] && conn="Wired ($wired)"
+fi
+
+echo "Network: ${conn:-Disconnected}"
+
+#wifi=`iwgetid | cut -d "\"" -f 2`
 ip=`hostip`
 host=`hostname`
 raw="$(cut -d. -f1 /proc/uptime)"
