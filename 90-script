@@ -55,9 +55,23 @@ d=$((${raw}/86400))
 uptime=`printf "%d days, %02dh%02dm%02ds" "$d" "$h" "$m" "$s"`
 mem=`free | grep Mem | awk '{print $4/1024}'`
 fr=`df -h ~ | awk 'FNR == 2 {print $4}' | tr -d G`
+UNIT=$(grep -m1 "Model" /proc/cpuinfo 2>/dev/null | cut -f 3)
+VENDOR=$(cat /sys/class/dmi/id/sys_vendo 2>/dev/null)
+NAME=$(cat /sys/class/dmi/id/product_name 2>/dev/null)
 
 figlet -f digital $host
-echo "UNIT" $(grep Model /proc/cpuinfo | cut -f 3)
+
+if [[ -n "$UNIT" ]]; then
+  echo "UNIT $UNIT"
+elif [[ -n "$VENDOR" && -n "$NAME" ]]; then
+  echo "UNIT : $VENDOR $NAME"
+elif [[ -n "$VENDOR" ]]; then
+  echo "UNIT : $VENDOR"
+elif [[ -n "$NAME" ]]; then
+  echo "UNIT : $NAME"
+else echo "UNIT : unknown"
+fi
+
 echo "VOLTS : " $(/usr/bin/vcgencmd measure_volts | cut -f 2 -d '=')
 temp
 df -h ~ | awk -v G="$TOTAL" -v R="$USED" -v C="$FREE" -v E="$END" 'NR==2 {printf "%sTotal: %sB, %sUsed: %sB, %sFree: %sB%s\n", G, $2, R, $3, C, $4, E;}'
