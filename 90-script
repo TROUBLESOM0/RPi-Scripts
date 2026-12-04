@@ -56,7 +56,7 @@ uptime=`printf "%d days, %02dh%02dm%02ds" "$d" "$h" "$m" "$s"`
 mem=`free | grep Mem | awk '{print $4/1024}'`
 fr=`df -h ~ | awk 'FNR == 2 {print $4}' | tr -d G`
 UNIT=$(grep -m1 "Model" /proc/cpuinfo 2>/dev/null | cut -f 3)
-VENDOR=$(cat /sys/class/dmi/id/sys_vendo 2>/dev/null)
+VENDOR=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)
 NAME=$(cat /sys/class/dmi/id/product_name 2>/dev/null)
 
 figlet -f digital $host
