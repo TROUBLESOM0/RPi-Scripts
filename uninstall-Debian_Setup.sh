@@ -192,7 +192,7 @@ fi
 ask_Start () {
 while true
 do
-read -r -p "Start script to revert back from the Debian_Setup? [Y/n]" ask_start_input
+read -r -p "Do you want to continue with the uninstall of the Debian_Setup script? [Y/n]" ask_start_input
 case $ask_start_input in
 [yY][eE][sS]|[yY])
 echo "Starting script..."
