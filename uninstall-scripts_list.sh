@@ -30,7 +30,7 @@ DLscript="$userHome/Scripts_Install.sh"
 ###   ASK_UPDATE   ###
 ######################
 ask_Update () {
-read -r -p "Do you want to update now?" input_update
+read -r -p "Do you want to download and install RPI-Scripts again?" input_update
 if [[ "${input_update,,}" == "y" || "${input_update,,}" == "yes" ]]
 then echo ""
   cd $userHome  # The current pwd (scripts folder) may not exist anymore
