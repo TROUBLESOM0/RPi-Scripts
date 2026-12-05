@@ -231,6 +231,35 @@ else :
 fi
 }
 #
+############################
+###   ASK_MOTD_RESTORE   ###
+############################
+ask_MOTD_Restore () {
+local COMMENTED_PATTERN='^[[:space:]]*#[[:space:]]*(session[[:space:]]+optional[[:space:]]+pam_motd\.so[[:space:]]+noupdate)([[:space:]]*#.*)?$'
+if [[ ! -f "$default_motd_File" ]]
+then echo -e "${Error}ERROR:  unable to find $default_motd_File. ${Off}"
+return 0
+fi
+
+if ! grep -Eq "$COMMENTED_PATTERN" "$default_motd_File"
+then echo -e "${Error}ERROR:  No commented 'session optional pam_motd.so noupdate' line found in $default_motd_File. ${Off}"
+return 0
+fi
+
+echo "Found commented MOTD line:"
+grep -En "$COMMENTED_PATTERN" "$default_motd_File"
+
+read -r -p "Do you want to re-enable this on future ssh logins? [y/N] " input_restore
+if [[ "${input_restore,,}" == "y" || "${input_restore,,}" == "yes" ]]
+then
+echo "Re-enabling default MOTD..."
+sed -E -i "s|${COMMENTED_PATTERN}|\1|" "$default_motd_File"
+echo -e "  Re-connect and check that the line was uncommented.\n"
+else
+return 0
+fi
+}
+#
 ####################
 ###   ASK_HOME   ###
 ####################
@@ -320,6 +349,7 @@ echo -e "There will be an option to download the latest version at the end.\n"
 
 ask_Delete
 ask_Home
+ask_MOTD_Restore
 ask_Removal
 Remove_Files
 Remove_Links
