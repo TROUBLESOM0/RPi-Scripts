@@ -551,10 +551,13 @@ echo -e "\nComplete." >> $BKUP_FILE
 ###########
 ##  ZIP  ##
 ###########
-echo "Installing zip package"
+if ! command -v zip >/dev/null 2>&1
+then echo "Installing zip package"
 apt install zip -y
+else
 echo -e "\ncompressing bkup\n"
 (cd $BKUP && zip -qq -r $ZIP_FILE .)
+fi
 
 
 ################
