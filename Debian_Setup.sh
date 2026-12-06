@@ -415,7 +415,7 @@ echo "2) ip address = $pub"
 read -p "Type (1) or (2) :" host_Type
 case $host_Type in
 1)
-ssh-keygen -t ecdsa -b 256 -C none -f authorized_keys
+ssh-keygen -t rsa -b 4096 -C none -f authorized_keys
 mv authorized_keys $HOSTNAME.pem
 mv authorized_keys.pub authorized_keys
 chmod 600 $HOSTNAME.pem
