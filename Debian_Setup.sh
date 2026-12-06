@@ -424,7 +424,7 @@ echo "Public file changed to 'authorized_keys'"
 sshkey_generated=1
 ;;
 2)
-ssh-keygen -t rsa -b 2048 -C none -f authorized_keys
+ssh-keygen -t rsa -b 4096 -C none -f authorized_keys
 mv authorized_keys $pub.pem
 mv authorized_keys.pub authorized_keys
 chmod 600 $pub.pem
