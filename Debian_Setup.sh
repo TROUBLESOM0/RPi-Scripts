@@ -420,7 +420,7 @@ mv authorized_keys $HOSTNAME.pem
 mv authorized_keys.pub authorized_keys
 chmod 600 $HOSTNAME.pem
 chmod 600 authorized_keys
-echo "Public file changed to 'authorized_keys'"
+echo -e "\nPublic file changed to 'authorized_keys'"
 sshkey_generated=1
 ;;
 2)
@@ -429,7 +429,7 @@ mv authorized_keys $pub.pem
 mv authorized_keys.pub authorized_keys
 chmod 600 $pub.pem
 chmod 600 authorized_keys
-echo "Public file changed to 'authorized_keys'"
+echo -e "\nPublic file changed to 'authorized_keys'"
 sshkey_generated=2
 ;;
 *)
