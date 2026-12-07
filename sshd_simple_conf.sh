@@ -3,7 +3,8 @@
 ### You should already have keypairs created and stored
 ### ref. setupNewDebian.sh on Github
 #
-### Get full sshd config with " sudo sshd -T 
+### Get full sshd config with " sudo sshd -T
+### Test syntax with " sudo sshd -t
 #
 #
 # Check script is running as root
@@ -29,7 +30,23 @@ else
     exit 0
 fi
 
+# Get just the version number
+### Checking version for MFA challenge option to use
+SSH_VERSION=$(ssh -V 2>&1 | sed -n 's/.*OpenSSH_\([0-9][0-9.]*\).*/\1/p')
+MIN_VERSION="8.7"
+HIGHEST=$(printf '%s\n%s\n' "$MIN_VERSION" "$SSH_VERSION" | sort -V | tail -n1)
+if [[ -z "$SSH_VERSION" ]]; then
+  echo "Error: Could not determine OpenSSH version." >&2
+  exit 1
+fi
+if [[ "$HIGHEST" == "$RAW_VERSION" ]]
+then CHALLENGE_OPTION="KbdInteractiveAuthentication no"
+else CHALLENGE_OPTION="ChallengeResponseAuthentication no"
+fi
+
+
 SSH_FILE=/etc/ssh/sshd_config
+CUSTOM_SSH_FILE="/etc/ssh/sshd_config.d/010-$SUDO_USER.conf"
 echo "You better have already created your keypairs !!!"
 echo -e "**** Cause you about to \e[4mremove password login\e[0m"
 echo
@@ -41,7 +58,7 @@ echo "AllowAgentForwarding no"
 echo "AllowTcpForwarding no"
 echo "PrintMotd no"
 echo "X11Forwarding no"
-echo "ChallengeResponseAuthentication no"
+echo "$CHALLENGE_OPTION"
 echo "PermitRootLogin no"
 echo "PasswordAuthentication no"
 echo "PermitEmptyPasswords no"
@@ -77,7 +94,15 @@ then sed -i 's|^Subsystem sftp.*|Subsystem sftp internal-sftp|' /etc/ssh/sshd_co
 else echo "Subsystem sftp internal-sftp" >> /etc/ssh/sshd_config
 fi
 
-cat <<- EOF >> $SSH_FILE
+CUSTOM_SSH_FILE="/etc/ssh/sshd_config.d/010-$ask_user.conf"
+if [ -f $CUSTOM_SSH_FILE ]
+then echo "Making backup $CUSTOM_SSH_FILE.backup"
+cp $CUSTOM_SSH_FILE $CUSTOM_SSH_FILE.backup
+else
+echo "No $CUSTOM_SSH_FILE to backup"
+fi
+
+cat <<- EOF >> $CUSTOM_SSH_FILE
 
 # added by $ask_user
 AcceptEnv LANG LC_*
@@ -85,7 +110,7 @@ AllowAgentForwarding no
 AllowTcpForwarding no
 PrintMotd no
 X11Forwarding no
-ChallengeResponseAuthentication no
+$CHALLENGE_OPTION
 PermitRootLogin no
 PasswordAuthentication no
 PermitEmptyPasswords no
@@ -96,7 +121,7 @@ EOF
 
 echo -e "Output of new file displayed below: \n"
 echo "<---------------------------------------------------------------------->"
-cat $SSH_FILE
+cat $CUSTOM_SSH_FILE
 echo "<---------------------------------------------------------------------->"
 echo -e "\nIf you are happy with output, You just need to:"
 echo " 1) Again, make sure keypairs are complete and in right places w/ correct permissions."
